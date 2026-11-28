@@ -17,6 +17,7 @@ export const FRAME_DEFAULTS = {
   minSidebarWidth: 180,
   maxSidebarWidth: 420,
   railWidth: 48,
+  sidebarHeaderHeight: 44,
   titleBarHeight: 40,
   titleBarTriggerZone: 40,
   titleBarHideDelayMs: 350,

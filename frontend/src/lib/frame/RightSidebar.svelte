@@ -6,6 +6,7 @@
   interface Props {
     open: boolean;
     widthPx?: number;
+    headerHeightPx?: number;
     header?: Snippet | undefined;
     children?: Snippet | undefined;
     class?: string | undefined;
@@ -14,6 +15,7 @@
   let {
     open,
     widthPx = FRAME_DEFAULTS.rightSidebarWidth,
+    headerHeightPx = FRAME_DEFAULTS.sidebarHeaderHeight,
     header,
     children,
     class: className,
@@ -34,7 +36,10 @@
 >
   <div style:width="{widthPx}px" class="flex h-full min-h-0 flex-col">
     {#if header}
-      <div class="shrink-0 border-b border-sidebar-border/60 px-3 py-2.5">
+      <div
+        style:height="{headerHeightPx}px"
+        class="flex shrink-0 items-center border-b border-sidebar-border/60 px-3"
+      >
         {@render header()}
       </div>
     {/if}

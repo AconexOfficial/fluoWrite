@@ -18,6 +18,7 @@
     titleBarLeading?: Snippet | undefined;
     titleBarCenter?: Snippet | undefined;
     titleBarTrailing?: Snippet | undefined;
+    railHeader?: Snippet | undefined;
     railFooter?: Snippet | undefined;
     leftSidebarHeader?: Snippet | undefined;
     leftSidebar?: Snippet | undefined;
@@ -39,6 +40,7 @@
     titleBarLeading,
     titleBarCenter,
     titleBarTrailing,
+    railHeader,
     railFooter,
     leftSidebarHeader,
     leftSidebar,
@@ -120,6 +122,7 @@
         onSelectRailItem={(id: string) => {
           layout.selectRailItem(id);
         }}
+        {railHeader}
         {railFooter}
         header={leftSidebarHeader}
       >
