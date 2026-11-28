@@ -3,6 +3,7 @@ package main
 
 import (
 	"embed"
+	"fluowrite/backend/services"
 	"log"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -18,6 +19,7 @@ var assets embed.FS
 
 // main configures and runs the Fluowrite desktop application window.
 func main() {
+	projectService := &services.ProjectService{}
 	app := application.New(application.Options{
 		Name:        "fluoWrite",
 		Description: "Local-first novel-writing desktop app",
@@ -28,6 +30,7 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
+	app.RegisterService(application.NewService(projectService))
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",

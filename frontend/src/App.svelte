@@ -17,7 +17,35 @@
     type ActivityRailItem,
   } from "$lib/frame/index.js";
   import LanguagePicker from "$lib/frame/LanguagePicker.svelte";
+  import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
+  import { OpenProject } from "../bindings/fluowrite/backend/services/projectservice";
+  import type { Manifest } from "../bindings/fluowrite/backend/internal/project/models";
+  import { deserializeManifest, type ProjectManifest } from "$lib/project/manuscript";
+
+  let project = $state<ProjectManifest | null>(null);
+  let projectBusy = $state(false);
+  let projectError = $state("");
+  async function switchProject(pick: () => Promise<Manifest | null>): Promise<void> {
+    await runProjectOperation(async () => {
+      const opened = await pick();
+      if (!opened) return;
+      project = deserializeManifest(opened);
+    });
+  }
+
+  async function runProjectOperation(operation: () => Promise<void>): Promise<void> {
+    if (projectBusy) return;
+    projectBusy = true;
+    projectError = "";
+    try {
+      await operation();
+    } catch (error) {
+      projectError = error instanceof Error ? error.message : String(error);
+    } finally {
+      projectBusy = false;
+    }
+  }
 
   const railItems = $derived<readonly ActivityRailItem[]>([
     { id: "manuscript", label: localization.t("shell.manuscript"), icon: BookOpenIcon },
@@ -67,7 +95,16 @@
     >
       <PanelLeftIcon class="size-3.5" />
     </button>
-    <span class="px-1 text-xs font-medium tracking-tight text-sidebar-foreground">fluoWrite</span>
+    <ProjectMenu
+      busy={projectBusy}
+      openProject={() => void switchProject(() => OpenProject(localization.t("project.open")))}
+    />
+  {/snippet}
+
+  {#snippet titleBarCenter()}
+    {#if project}
+      <span class="truncate">{project.title}</span>
+    {/if}
   {/snippet}
 
   {#snippet titleBarTrailing()}
@@ -120,6 +157,11 @@
     </span>
   {/snippet}
 
+  {#if projectError}
+    <div role="alert" class="border-b p-3 text-sm text-destructive">
+      {localization.t("project.failed")}: {projectError}
+    </div>
+  {/if}
   <div class="flex h-full min-h-64 items-center justify-center p-6">
     <h1 class="text-lg font-medium tracking-tight text-foreground">fluoWrite</h1>
   </div>

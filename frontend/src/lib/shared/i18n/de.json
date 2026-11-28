@@ -1,4 +1,7 @@
 {
+  "project.menu": "Projekt",
+  "project.open": "Projekt öffnen…",
+  "project.failed": "Projektvorgang fehlgeschlagen",
   "common.close": "Schließen",
   "command.title": "Befehlspalette",
   "command.description": "Nach einem Befehl suchen …",
