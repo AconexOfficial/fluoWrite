@@ -48,7 +48,7 @@
       <DropdownMenu.Item
         disabled={busy || !canSave}
         onSelect={saveProject}
-        class="flex cursor-default justify-between gap-4 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+        class="flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
       >
         {localization.t("project.save")}
         <kbd class="text-xs text-muted-foreground">{shortcut}</kbd>

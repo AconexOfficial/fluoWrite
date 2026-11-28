@@ -33,13 +33,16 @@
             </div>
           </details>
         {:else}
-          <div class="flex items-center gap-1 pr-2">
+          <div
+            class="flex items-center gap-1 rounded pr-2 hover:bg-sidebar-accent data-selected:bg-sidebar-accent"
+            data-selected={selected === block.path ? "" : undefined}
+          >
             <button
               type="button"
               disabled={busy}
               aria-current={selected === block.path ? "true" : undefined}
               title={block.path}
-              class="block w-full truncate rounded px-2 py-1 text-left text-sm hover:bg-sidebar-accent aria-[current=true]:bg-sidebar-accent"
+              class="min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-sm"
               onclick={() => {
                 select(block.path);
               }}
@@ -48,6 +51,7 @@
             </button>
             <input
               type="checkbox"
+              class="shrink-0"
               title={localization.t("project.export", { chapter: chapterName(block.path) })}
               aria-label={localization.t("project.export", { chapter: chapterName(block.path) })}
               disabled={busy}
