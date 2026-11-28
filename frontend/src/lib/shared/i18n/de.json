@@ -4,6 +4,7 @@
   "command.description": "Nach einem Befehl suchen …",
   "language.label": "Sprache",
   "language.search": "Sprachen suchen",
+  "language.searchPlaceholder": "Suchen...",
   "language.noResults": "Keine Sprachen gefunden",
   "shell.manuscript": "Manuskript",
   "shell.world": "Welt",

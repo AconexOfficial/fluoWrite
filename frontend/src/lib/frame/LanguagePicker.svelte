@@ -39,7 +39,12 @@
     <LanguagesIcon aria-hidden="true" class="size-4" />
   </Popover.Trigger>
   <Popover.Content aria-label={label} side="right" align="end" sideOffset={8} class="w-56 gap-2">
-    <Input type="search" aria-label={searchLabel} placeholder={searchLabel} bind:value={query} />
+    <Input
+      type="search"
+      aria-label={searchLabel}
+      placeholder={localization.t("language.searchPlaceholder")}
+      bind:value={query}
+    />
     <div class="flex max-h-56 flex-col gap-1 overflow-y-auto">
       {#each filteredLanguages as language (language.id)}
         {@const selected = localization.locale === language.id}

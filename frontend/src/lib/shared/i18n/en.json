@@ -4,6 +4,7 @@
   "command.description": "Search for a command to run...",
   "language.label": "Language",
   "language.search": "Search languages",
+  "language.searchPlaceholder": "Search...",
   "language.noResults": "No languages found",
   "shell.manuscript": "Manuscript",
   "shell.world": "World",
