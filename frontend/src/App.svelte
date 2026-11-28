@@ -23,6 +23,7 @@
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import {
     ConfirmClose,
+    GetProjectsDirectory,
     NewProject,
     OpenProject,
     ReadChapter,
@@ -46,6 +47,7 @@
   let projectBusy = $state(false);
   let projectError = $state("");
   let newProjectOpen = $state(false);
+  let projectsDirectory = $state("");
   let chapter = $state<ChapterDraft>();
   const exportChanges = new SvelteMap<string, boolean>();
   let decide = $state<((decision: SaveDecision) => void) | undefined>();
@@ -71,7 +73,10 @@
     });
   }
 
-  async function switchProject(pick: () => Promise<Manifest | null>): Promise<void> {
+  async function switchProject(
+    pick: () => Promise<Manifest | null>,
+    activated?: () => void,
+  ): Promise<void> {
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
       const opened = await pick();
@@ -79,9 +84,23 @@
       project = deserializeManifest(opened);
       chapter = undefined;
       resetPendingChanges();
+      activated?.();
       const path = firstChapter(project.manuscript);
       if (path !== undefined) await loadChapter(path);
     });
+  }
+
+  function showNewProject(): void {
+    newProjectOpen = true;
+    projectsDirectory = "";
+    void runProjectOperation(async () => {
+      projectsDirectory = await GetProjectsDirectory();
+    });
+  }
+
+  function closeNewProject(): void {
+    newProjectOpen = false;
+    projectError = "";
   }
 
   function resetPendingChanges(): void {
@@ -122,8 +141,9 @@
   }
 
   function requestClose(): void {
+    if (projectBusy) return;
     if (newProjectOpen) {
-      newProjectOpen = false;
+      closeNewProject();
       return;
     }
     void runProjectOperation(async () => {
@@ -212,7 +232,7 @@
     <ProjectMenu
       busy={projectBusy}
       openProject={() => void switchProject(() => OpenProject(localization.t("project.open")))}
-      newProject={() => (newProjectOpen = true)}
+      newProject={showNewProject}
       saveProject={() => void runProjectOperation(persistProject)}
       canSave={project !== null}
       shortcut={windowBridge.isMac() ? "⌘S" : "Ctrl+S"}
@@ -299,7 +319,7 @@
     {/if}
   {/snippet}
 
-  {#if projectError}
+  {#if projectError && !newProjectOpen}
     <div role="alert" class="border-b p-3 text-sm text-destructive">
       {localization.t("project.failed")}: {projectError}
     </div>
@@ -345,9 +365,14 @@
   {/snippet}
 </MainFrame>
 
-<NewProjectDialog
-  bind:open={newProjectOpen}
-  create={(title: string) =>
-    void switchProject(() => NewProject(title, localization.t("project.chooseParent")))}
-/>
+{#if newProjectOpen}
+  <NewProjectDialog
+    open={decide === undefined}
+    directory={projectsDirectory}
+    busy={projectBusy}
+    error={projectError}
+    close={closeNewProject}
+    create={(title: string) => void switchProject(() => NewProject(title), closeNewProject)}
+  />
+{/if}
 <UnsavedDialog open={decide !== undefined} {choose} />

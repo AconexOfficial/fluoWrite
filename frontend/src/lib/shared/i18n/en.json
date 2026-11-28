@@ -3,7 +3,7 @@
   "project.open": "Open Project…",
   "project.new": "New Project…",
   "project.title": "Project name",
-  "project.chooseParent": "Choose Parent Folder…",
+  "project.create": "Create",
   "project.cancel": "Cancel",
   "project.save": "Save Project",
   "project.unsaved": "Unsaved changes",

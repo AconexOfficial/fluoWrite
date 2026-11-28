@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fluowrite/backend/internal/project"
 	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -51,13 +52,23 @@ func (service *ProjectService) OpenProject(ctx context.Context, title string) (*
 	return service.activate(opened)
 }
 
-// NewProject prompts for a parent folder and creates a new story there.
-func (service *ProjectService) NewProject(ctx context.Context, title, prompt string) (*project.Manifest, error) {
-	folder, err := promptProjectFolder(prompt)
-	if err != nil || folder == "" {
-		return nil, err
+// GetProjectsDirectory returns the default library path, with its trailing separator for previews.
+func (*ProjectService) GetProjectsDirectory() (string, error) {
+	directory, err := project.DefaultDirectory()
+	if err != nil {
+		return "", fmt.Errorf("locate projects directory: %w", err)
 	}
-	created, err := project.Create(ctx, folder, title, time.Now())
+
+	return directory + string(os.PathSeparator), nil
+}
+
+// NewProject creates a new story inside the default library.
+func (service *ProjectService) NewProject(ctx context.Context, title string) (*project.Manifest, error) {
+	directory, err := project.DefaultDirectory()
+	if err != nil {
+		return nil, fmt.Errorf("locate projects directory: %w", err)
+	}
+	created, err := project.CreateInLibrary(ctx, directory, title, time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("create project: %w", err)
 	}

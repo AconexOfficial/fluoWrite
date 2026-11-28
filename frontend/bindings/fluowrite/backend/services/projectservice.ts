@@ -22,10 +22,17 @@ export function ConfirmClose(): $CancellablePromise<void> {
 }
 
 /**
- * NewProject prompts for a parent folder and creates a new story there.
+ * GetProjectsDirectory returns the default library path, with its trailing separator for previews.
  */
-export function NewProject(title: string, prompt: string): $CancellablePromise<project$0.Manifest | null> {
-    return $Call.ByID(3302500957, title, prompt);
+export function GetProjectsDirectory(): $CancellablePromise<string> {
+    return $Call.ByID(1571973659);
+}
+
+/**
+ * NewProject creates a new story inside the default library.
+ */
+export function NewProject(title: string): $CancellablePromise<project$0.Manifest | null> {
+    return $Call.ByID(3302500957, title);
 }
 
 /**
