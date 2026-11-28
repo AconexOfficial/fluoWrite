@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
+  import { Events, Window } from "@wailsio/runtime";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import GlobeIcon from "@lucide/svelte/icons/globe";
   import MonitorIcon from "@lucide/svelte/icons/monitor";
@@ -17,7 +19,210 @@
     type ActivityRailItem,
   } from "$lib/frame/index.js";
   import LanguagePicker from "$lib/frame/LanguagePicker.svelte";
+  import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
+  import {
+    ConfirmClose,
+    GetProjectNameSnapshot,
+    ListProjects,
+    NewProject,
+    OpenProject,
+    ReadChapter,
+    SaveProject,
+  } from "../bindings/fluowrite/backend/services/projectservice";
+  import type { ProjectNameSnapshot } from "../bindings/fluowrite/backend/services/models";
+  import type {
+    LibraryEntry,
+    Manifest,
+  } from "../bindings/fluowrite/backend/internal/project/models";
+  import ManuscriptTree from "$lib/project/ManuscriptTree.svelte";
+  import MarkdownEditor from "$lib/project/MarkdownEditor.svelte";
+  import NewProjectDialog from "$lib/project/NewProjectDialog.svelte";
+  import OpenProjectDialog from "$lib/project/OpenProjectDialog.svelte";
+  import UnsavedDialog from "$lib/project/UnsavedDialog.svelte";
+  import {
+    chapterName,
+    deserializeManifest,
+    firstChapter,
+    type ProjectManifest,
+  } from "$lib/project/manuscript";
+  import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
+  import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
+  import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
+
+  let project = $state<ProjectManifest | null>(null);
+  let projectBusy = $state(false);
+  let projectError = $state("");
+  let projectDialog = $state<"new" | "open">();
+  let nameSnapshot = $state<ProjectNameSnapshot>();
+  let lateConflicts = $state<string[]>([]);
+  let availableProjects = $state<LibraryEntry[]>();
+  let activeFolder = $state<string>();
+  let chapter = $state<ChapterDraft>();
+  const exportChanges = new SvelteMap<string, boolean>();
+  let decide = $state<((decision: SaveDecision) => void) | undefined>();
+  let saveFailed = $state(false);
+  let editorKey = $state(0);
+  const dirty = $derived(
+    (chapter !== undefined && chapter.original !== chapter.text) ||
+      exportChanges.size > 0 ||
+      saveFailed,
+  );
+
+  async function loadChapter(path: string): Promise<void> {
+    chapter = chapterDraft(path, await ReadChapter(path));
+    editorKey++;
+  }
+
+  async function selectChapter(path: string): Promise<void> {
+    if (path === chapter?.path) return;
+    await runProjectOperation(async () => {
+      if (!(await allowTransition())) return;
+      await loadChapter(path);
+      resetPendingChanges();
+    });
+  }
+
+  async function switchProject(
+    pick: () => Promise<Manifest | null>,
+    folder: (opened: Manifest) => string,
+  ): Promise<void> {
+    await runProjectOperation(async () => {
+      if (!(await allowTransition())) return;
+      const opened = await pick();
+      if (!opened) return;
+      project = deserializeManifest(opened);
+      chapter = undefined;
+      resetPendingChanges();
+      activeFolder = folder(opened);
+      closeProjectDialog();
+      const path = firstChapter(project.manuscript);
+      if (path !== undefined) await loadChapter(path);
+    });
+  }
+
+  function showNewProject(): void {
+    projectDialog = "new";
+    nameSnapshot = undefined;
+    lateConflicts = [];
+    void runProjectOperation(async () => {
+      nameSnapshot = await GetProjectNameSnapshot();
+    });
+  }
+
+  function createLibraryProject(title: string): void {
+    void switchProject(
+      async () => {
+        try {
+          return await NewProject(title);
+        } catch (error) {
+          if (!nameSnapshot || !isProjectNameConflict(error)) throw error;
+          lateConflicts.push(projectNameKey(title, nameSnapshot.caseInsensitive));
+          return null;
+        }
+      },
+      (opened) => opened.title,
+    );
+  }
+
+  function showOpenProject(): void {
+    projectDialog = "open";
+    availableProjects = undefined;
+    void runProjectOperation(async () => {
+      availableProjects = (await ListProjects()) ?? [];
+    });
+  }
+
+  function openLibraryProject(folder: string): void {
+    if (folder === activeFolder) {
+      closeProjectDialog();
+      return;
+    }
+    void switchProject(
+      () => OpenProject(folder),
+      () => folder,
+    );
+  }
+
+  function closeProjectDialog(): void {
+    projectDialog = undefined;
+    projectError = "";
+  }
+
+  function resetPendingChanges(): void {
+    exportChanges.clear();
+    saveFailed = false;
+  }
+
+  async function persistProject(): Promise<void> {
+    if (!project || !dirty) return;
+    try {
+      const saved = await SaveProject({
+        ...(chapter
+          ? { chapter: { path: chapter.path, original: chapter.original, text: chapter.text } }
+          : {}),
+        export: Object.fromEntries(exportChanges),
+      });
+      project = deserializeManifest(saved);
+      if (chapter) chapter.original = chapter.text;
+      resetPendingChanges();
+    } catch (error) {
+      saveFailed = true;
+      throw error;
+    }
+  }
+
+  function allowTransition(): Promise<boolean> {
+    return confirmTransition(
+      dirty,
+      () => new Promise<SaveDecision>((resolve) => (decide = resolve)),
+      persistProject,
+    );
+  }
+
+  function choose(decision: SaveDecision): void {
+    const resolve = decide;
+    decide = undefined;
+    resolve?.(decision);
+  }
+
+  function requestClose(): void {
+    if (projectBusy) return;
+    if (projectDialog) {
+      closeProjectDialog();
+      return;
+    }
+    void runProjectOperation(async () => {
+      if (!(await allowTransition())) return;
+      await ConfirmClose();
+      await Window.Close();
+    });
+  }
+
+  function handleSaveShortcut(event: KeyboardEvent): void {
+    if (
+      !(windowBridge.isMac() ? event.metaKey : event.ctrlKey) ||
+      event.altKey ||
+      event.shiftKey ||
+      event.key.toLowerCase() !== "s"
+    )
+      return;
+    event.preventDefault();
+    if (!projectDialog) void runProjectOperation(persistProject);
+  }
+
+  async function runProjectOperation(operation: () => Promise<void>): Promise<void> {
+    if (projectBusy) return;
+    projectBusy = true;
+    projectError = "";
+    try {
+      await operation();
+    } catch (error) {
+      projectError = error instanceof Error ? error.message : String(error);
+    } finally {
+      projectBusy = false;
+    }
+  }
 
   const railItems = $derived<readonly ActivityRailItem[]>([
     { id: "manuscript", label: localization.t("shell.manuscript"), icon: BookOpenIcon },
@@ -48,11 +253,14 @@
   });
 
   onMount(() => theme.attach(document.documentElement));
+  onMount(() => Events.On("project:close-requested", requestClose));
 
   $effect(() => {
     theme.applyToElement(document.documentElement);
   });
 </script>
+
+<svelte:window onkeydown={handleSaveShortcut} />
 
 <MainFrame {layout} {railItems} bridge={windowBridge}>
   {#snippet titleBarLeading()}
@@ -67,7 +275,28 @@
     >
       <PanelLeftIcon class="size-3.5" />
     </button>
-    <span class="px-1 text-xs font-medium tracking-tight text-sidebar-foreground">fluoWrite</span>
+    <ProjectMenu
+      busy={projectBusy}
+      openProject={showOpenProject}
+      newProject={showNewProject}
+      saveProject={() => void runProjectOperation(persistProject)}
+      canSave={project !== null}
+      shortcut={windowBridge.isMac() ? "⌘S" : "Ctrl+S"}
+    />
+  {/snippet}
+
+  {#snippet titleBarCenter()}
+    {#if project}
+      <span class="truncate">{project.title}</span>
+      {#if dirty}
+        <span
+          title={localization.t("project.unsaved")}
+          aria-label={localization.t("project.unsaved")}
+        >
+          ●
+        </span>
+      {/if}
+    {/if}
   {/snippet}
 
   {#snippet titleBarTrailing()}
@@ -120,9 +349,43 @@
     </span>
   {/snippet}
 
-  <div class="flex h-full min-h-64 items-center justify-center p-6">
-    <h1 class="text-lg font-medium tracking-tight text-foreground">fluoWrite</h1>
-  </div>
+  {#snippet leftSidebar()}
+    {#if layout.activeRailId === "manuscript" && project}
+      <ManuscriptTree
+        blocks={project.manuscript}
+        selected={chapter?.path}
+        busy={projectBusy}
+        select={(path: string) => void selectChapter(path)}
+        {exportChanges}
+        setExport={(path: string, original: boolean, include: boolean) => {
+          if (include === original) exportChanges.delete(path);
+          else exportChanges.set(path, include);
+        }}
+      />
+    {/if}
+  {/snippet}
+
+  {#if projectError && !projectDialog}
+    <div role="alert" class="border-b p-3 text-sm text-destructive">
+      {localization.t("project.failed")}: {projectError}
+    </div>
+  {/if}
+  {#if chapter}
+    {#key editorKey}
+      <MarkdownEditor
+        text={chapter.text}
+        label={chapterName(chapter.path)}
+        locked={projectBusy || projectDialog !== undefined}
+        edit={(text: string) => {
+          if (chapter) chapter.text = editDraft(chapter, text);
+        }}
+      />
+    {/key}
+  {:else}
+    <div class="flex h-full min-h-64 items-center justify-center p-6">
+      <h1 class="text-lg font-medium tracking-tight text-foreground">fluoWrite</h1>
+    </div>
+  {/if}
 
   {#snippet rightSidebarHeader()}
     <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -147,3 +410,26 @@
     </Tooltip.Root>
   {/snippet}
 </MainFrame>
+
+{#if projectDialog === "new"}
+  <NewProjectDialog
+    open={decide === undefined}
+    snapshot={nameSnapshot}
+    {lateConflicts}
+    busy={projectBusy}
+    error={projectError}
+    close={closeProjectDialog}
+    create={createLibraryProject}
+  />
+{:else if projectDialog === "open"}
+  <OpenProjectDialog
+    open={decide === undefined}
+    projects={availableProjects}
+    {activeFolder}
+    busy={projectBusy}
+    error={projectError}
+    close={closeProjectDialog}
+    select={openLibraryProject}
+  />
+{/if}
+<UnsavedDialog open={decide !== undefined} {choose} />

@@ -1,0 +1,182 @@
+// Package services adapts the project backend to the desktop runtime.
+package services
+
+import (
+	"context"
+	"errors"
+	"fluowrite/backend/internal/project"
+	"fmt"
+	"os"
+	"runtime"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+var errNoProject = errors.New("no project is open")
+
+// ProjectNameSnapshot contains the library path and names occupied when the dialog opens.
+type ProjectNameSnapshot struct {
+	Directory       string   `json:"directory"`
+	OccupiedNames   []string `json:"occupiedNames"`
+	CaseInsensitive bool     `json:"caseInsensitive"`
+}
+
+// Wails includes exported fields on returned errors in the runtime error's cause.
+type projectNameConflictError struct {
+	error
+
+	NameTaken bool `json:"nameTaken"`
+}
+
+// ProjectService binds the active writing project to the desktop window.
+type ProjectService struct {
+	mutex         sync.Mutex
+	active        *project.Project
+	closeApproved atomic.Bool
+}
+
+// ConfirmClose allows the window to close after the frontend handles pending edits.
+func (service *ProjectService) ConfirmClose() {
+	service.closeApproved.Store(true)
+}
+
+// AllowClose asks the frontend to handle a native close request before closing.
+func AllowClose(service *ProjectService) bool {
+	if service.closeApproved.Load() {
+		return true
+	}
+	application.Get().Event.Emit("project:close-requested")
+
+	return false
+}
+
+// ListProjects returns the projects available in the default library.
+func (*ProjectService) ListProjects(ctx context.Context) ([]project.LibraryEntry, error) {
+	directory, err := project.DefaultDirectory()
+	if err != nil {
+		return nil, fmt.Errorf("locate projects directory: %w", err)
+	}
+	entries, err := project.Discover(ctx, directory)
+	if err != nil {
+		return nil, fmt.Errorf("list projects: %w", err)
+	}
+
+	return entries, nil
+}
+
+// OpenProject opens one folder from the default library.
+func (service *ProjectService) OpenProject(ctx context.Context, folder string) (*project.Manifest, error) {
+	directory, err := project.DefaultDirectory()
+	if err != nil {
+		return nil, fmt.Errorf("locate projects directory: %w", err)
+	}
+	opened, err := project.OpenFromLibrary(ctx, directory, folder)
+	if err != nil {
+		return nil, fmt.Errorf("open selected project: %w", err)
+	}
+
+	return service.activate(opened)
+}
+
+// GetProjectNameSnapshot lists occupied names and returns the library path for previews.
+func (*ProjectService) GetProjectNameSnapshot() (ProjectNameSnapshot, error) {
+	directory, err := project.DefaultDirectory()
+	if err != nil {
+		return ProjectNameSnapshot{}, fmt.Errorf("locate projects directory: %w", err)
+	}
+	names, err := project.ListOccupiedNames(directory)
+	if err != nil {
+		return ProjectNameSnapshot{}, fmt.Errorf("load project names: %w", err)
+	}
+
+	return ProjectNameSnapshot{
+		Directory:       directory + string(os.PathSeparator),
+		OccupiedNames:   names,
+		CaseInsensitive: runtime.GOOS == "windows",
+	}, nil
+}
+
+// NewProject creates a new story inside the default library.
+func (service *ProjectService) NewProject(ctx context.Context, title string) (*project.Manifest, error) {
+	directory, err := project.DefaultDirectory()
+	if err != nil {
+		return nil, fmt.Errorf("locate projects directory: %w", err)
+	}
+	created, err := project.CreateInLibrary(ctx, directory, title, time.Now())
+	if errors.Is(err, project.ErrProjectExists) {
+		return nil, projectNameConflictError{error: err, NameTaken: true}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("create project: %w", err)
+	}
+
+	return service.activate(created)
+}
+
+// ServiceShutdown closes the active project when Wails shuts down.
+func (service *ProjectService) ServiceShutdown() error {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return nil
+	}
+	err := service.active.Close()
+	service.active = nil
+	if err != nil {
+		return fmt.Errorf("release active project: %w", err)
+	}
+
+	return nil
+}
+
+// ReadChapter returns the text of a listed chapter in the active project.
+func (service *ProjectService) ReadChapter(ctx context.Context, path string) (string, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return "", errNoProject
+	}
+	text, err := service.active.ReadMarkdown(ctx, path)
+	if err != nil {
+		return "", fmt.Errorf("read chapter: %w", err)
+	}
+
+	return text, nil
+}
+
+// SaveProject persists the requested changes to the active project.
+func (service *ProjectService) SaveProject(ctx context.Context, changes project.SaveChanges) (project.Manifest, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.Manifest{}, errNoProject
+	}
+	manifest, err := service.active.Save(ctx, changes, time.Now())
+	if err != nil {
+		return project.Manifest{}, fmt.Errorf("save project: %w", err)
+	}
+
+	return manifest, nil
+}
+
+func (service *ProjectService) activate(opened *project.Project) (*project.Manifest, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active != nil {
+		err := service.active.Close()
+		if err != nil {
+			return nil, fmt.Errorf("replace active project: %w", errors.Join(err, opened.Close()))
+		}
+	}
+	service.active = opened
+	manifest := opened.Manifest()
+
+	return &manifest, nil
+}
