@@ -5,3 +5,7 @@ import * as ProjectService from "./projectservice.js";
 export {
     ProjectService
 };
+
+export type {
+    ProjectNameSnapshot
+} from "./models.js";

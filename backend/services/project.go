@@ -7,6 +7,7 @@ import (
 	"fluowrite/backend/internal/project"
 	"fmt"
 	"os"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -15,6 +16,20 @@ import (
 )
 
 var errNoProject = errors.New("no project is open")
+
+// ProjectNameSnapshot contains the library path and names occupied when the dialog opens.
+type ProjectNameSnapshot struct {
+	Directory       string   `json:"directory"`
+	OccupiedNames   []string `json:"occupiedNames"`
+	CaseInsensitive bool     `json:"caseInsensitive"`
+}
+
+// Wails includes exported fields on returned errors in the runtime error's cause.
+type projectNameConflictError struct {
+	error
+
+	NameTaken bool `json:"nameTaken"`
+}
 
 // ProjectService binds the active writing project to the desktop window.
 type ProjectService struct {
@@ -66,14 +81,22 @@ func (service *ProjectService) OpenProject(ctx context.Context, folder string) (
 	return service.activate(opened)
 }
 
-// GetProjectsDirectory returns the default library path, with its trailing separator for previews.
-func (*ProjectService) GetProjectsDirectory() (string, error) {
+// GetProjectNameSnapshot lists occupied names and returns the library path for previews.
+func (*ProjectService) GetProjectNameSnapshot() (ProjectNameSnapshot, error) {
 	directory, err := project.DefaultDirectory()
 	if err != nil {
-		return "", fmt.Errorf("locate projects directory: %w", err)
+		return ProjectNameSnapshot{}, fmt.Errorf("locate projects directory: %w", err)
+	}
+	names, err := project.ListOccupiedNames(directory)
+	if err != nil {
+		return ProjectNameSnapshot{}, fmt.Errorf("load project names: %w", err)
 	}
 
-	return directory + string(os.PathSeparator), nil
+	return ProjectNameSnapshot{
+		Directory:       directory + string(os.PathSeparator),
+		OccupiedNames:   names,
+		CaseInsensitive: runtime.GOOS == "windows",
+	}, nil
 }
 
 // NewProject creates a new story inside the default library.
@@ -83,6 +106,9 @@ func (service *ProjectService) NewProject(ctx context.Context, title string) (*p
 		return nil, fmt.Errorf("locate projects directory: %w", err)
 	}
 	created, err := project.CreateInLibrary(ctx, directory, title, time.Now())
+	if errors.Is(err, project.ErrProjectExists) {
+		return nil, projectNameConflictError{error: err, NameTaken: true}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("create project: %w", err)
 	}

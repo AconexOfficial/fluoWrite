@@ -69,7 +69,9 @@ func TestCreateDoesNotReplaceExistingProject(t *testing.T) {
 
 func TestCreateRejectsInvalidFolderName(t *testing.T) {
 	parent := t.TempDir()
-	for _, title := range []string{" ", "../other", `C:\Draft`, "CON.txt", "name.", "two/names", "foo\nbar"} {
+	for _, title := range []string{
+		" ", "../other", `C:\Draft`, "CON.txt", "name.", "two/names", "foo\nbar", strings.Repeat("é", 128),
+	} {
 		_, err := project.Create(t.Context(), parent, title, time.Now())
 		if err == nil || !strings.Contains(err.Error(), "valid folder name") {
 			t.Errorf("invalid title %q: %v", title, err)

@@ -23,7 +23,7 @@
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import {
     ConfirmClose,
-    GetProjectsDirectory,
+    GetProjectNameSnapshot,
     ListProjects,
     NewProject,
     OpenProject,
@@ -102,7 +102,7 @@
     projectDialog = "new";
     projectsDirectory = "";
     void runProjectOperation(async () => {
-      projectsDirectory = await GetProjectsDirectory();
+      projectsDirectory = (await GetProjectNameSnapshot()).directory;
     });
   }
 

@@ -14,6 +14,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as project$0 from "../internal/project/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * ConfirmClose allows the window to close after the frontend handles pending edits.
  */
@@ -22,10 +26,10 @@ export function ConfirmClose(): $CancellablePromise<void> {
 }
 
 /**
- * GetProjectsDirectory returns the default library path, with its trailing separator for previews.
+ * GetProjectNameSnapshot lists occupied names and returns the library path for previews.
  */
-export function GetProjectsDirectory(): $CancellablePromise<string> {
-    return $Call.ByID(1571973659);
+export function GetProjectNameSnapshot(): $CancellablePromise<$models.ProjectNameSnapshot> {
+    return $Call.ByID(1141246164);
 }
 
 /**

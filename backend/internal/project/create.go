@@ -16,9 +16,14 @@ import (
 const (
 	contentDirectory = "content"
 	starterChapter   = contentDirectory + "/Dummy.md"
+	maxTitleBytes    = 255
 )
 
-var errInvalidTitle = errors.New("project title is not a valid folder name")
+var (
+	errInvalidTitle = errors.New("project title is not a valid folder name")
+	// ErrProjectExists indicates the destination name was taken at creation time.
+	ErrProjectExists = errors.New("project already exists")
+)
 
 // Create makes a new project under parentFolder, without opening or replacing an existing folder.
 // The caller owns the returned project and must close it.
@@ -52,8 +57,9 @@ func validateTitle(title string) error {
 		"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³",
 	}
 	reserved := slices.Contains(reservedNames, strings.ToUpper(strings.TrimRight(base, " ")))
-	if reserved || strings.HasSuffix(title, ".") || strings.ContainsAny(title, `<>:"/\|?*`) ||
-		strings.ContainsFunc(title, unicode.IsControl) || !filepath.IsLocal(title) {
+	if reserved || len(title) > maxTitleBytes || strings.HasSuffix(title, ".") ||
+		strings.ContainsAny(title, `<>:"/\|?*`) || strings.ContainsFunc(title, unicode.IsControl) ||
+		!filepath.IsLocal(title) {
 		return fmt.Errorf("%w: %q", errInvalidTitle, title)
 	}
 
@@ -78,6 +84,9 @@ func createProject(ctx context.Context, parent *os.Root, title string, now time.
 		return nil, fmt.Errorf("create project: %w", err)
 	}
 	err = parent.Mkdir(title, 0o750)
+	if errors.Is(err, os.ErrExist) {
+		return nil, fmt.Errorf("%w: %w", ErrProjectExists, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("create project folder %q: %w", title, err)
 	}

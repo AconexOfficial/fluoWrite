@@ -25,6 +25,29 @@ type LibraryEntry struct {
 	Title  string `json:"title"`
 }
 
+// ListOccupiedNames returns all immediate library entries without opening their contents.
+// An absent library is empty and is not created by this operation.
+func ListOccupiedNames(directory string) ([]string, error) {
+	names := []string{}
+	root, err := os.OpenRoot(directory)
+	if errors.Is(err, os.ErrNotExist) {
+		return names, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("open projects directory: %w", err)
+	}
+	entries, readErr := readLibraryEntries(root)
+	err = errors.Join(readErr, root.Close())
+	if err != nil {
+		return nil, fmt.Errorf("list occupied project names: %w", err)
+	}
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+
+	return names, nil
+}
+
 // DefaultDirectory resolves the default library inside the user's Documents folder.
 func DefaultDirectory() (string, error) {
 	documents, err := documentsDirectory()

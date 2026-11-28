@@ -83,3 +83,31 @@ func TestLibraryRejectsSymlinkedProject(t *testing.T) {
 	_, err = project.OpenFromLibrary(t.Context(), directory, "Link")
 	require.Error(t, err)
 }
+
+func TestOccupiedNamesAndLateCollision(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "Projects")
+	names, err := project.ListOccupiedNames(directory)
+	require.NoError(t, err)
+	require.Empty(t, names)
+	require.NoDirExists(t, directory)
+
+	require.NoError(t, os.MkdirAll(filepath.Join(directory, "Archive", "Nested"), 0o750))
+	const blocker = "Notes"
+	writeFixture(t, directory, blocker, "kept")
+	names, err = project.ListOccupiedNames(directory)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []string{"Archive", blocker}, names)
+
+	const late = "Late"
+	writeFixture(t, directory, late, "still here")
+	_, err = project.CreateInLibrary(t.Context(), directory, late, time.Now())
+	require.ErrorIs(t, err, project.ErrProjectExists)
+	require.ErrorIs(t, err, os.ErrExist)
+	content, err := os.ReadFile(filepath.Join(directory, late))
+	require.NoError(t, err)
+	require.Equal(t, "still here", string(content))
+
+	_, err = project.CreateInLibrary(t.Context(), filepath.Join(directory, blocker), "New", time.Now())
+	require.Error(t, err)
+	require.NotErrorIs(t, err, project.ErrProjectExists)
+}
