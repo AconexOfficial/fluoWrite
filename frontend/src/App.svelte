@@ -1,177 +1,130 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Events, WML } from "@wailsio/runtime";
-  import { GreetService } from "../bindings/fluowrite/backend";
+  import BookOpenIcon from "@lucide/svelte/icons/book-open";
+  import GlobeIcon from "@lucide/svelte/icons/globe";
+  import MonitorIcon from "@lucide/svelte/icons/monitor";
+  import MoonIcon from "@lucide/svelte/icons/moon";
+  import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
+  import PanelRightIcon from "@lucide/svelte/icons/panel-right";
+  import SearchIcon from "@lucide/svelte/icons/search";
+  import SunIcon from "@lucide/svelte/icons/sun";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import {
+    MainFrame,
+    createFrameLayout,
+    createThemeController,
+    createWailsWindowBridge,
+    type ActivityRailItem,
+  } from "$lib/frame/index.js";
 
-  const wailsVersion = "v3.1.0";
+  const railItems: readonly ActivityRailItem[] = [
+    { id: "manuscript", label: "Manuscript", icon: BookOpenIcon },
+    { id: "world", label: "World", icon: GlobeIcon },
+    { id: "search", label: "Search", icon: SearchIcon },
+  ];
 
-  let name: string = $state("");
-  let time: string = $state("Listening for Time event...");
+  const windowBridge = createWailsWindowBridge();
+  const layout = createFrameLayout({ defaultActiveRailId: "manuscript" });
+  const theme = createThemeController({ windowBridge });
 
-  let titleNameEl: HTMLElement;
-  let toastEl: HTMLElement;
-  let resultEl: HTMLElement;
-  let toastTimer: ReturnType<typeof setTimeout>;
+  const activeRailLabel = $derived(
+    railItems.find((item) => item.id === layout.activeRailId)?.label ?? "Panel",
+  );
 
-  onMount(() => {
-    Events.On("time", (v) => {
-      // On a narrow screen the full RFC1123 stamp is too wide for the footer, so
-      // show just the clock time there (matching the CSS breakpoint).
-      const full = v.data;
-      const compact = /\d{1,2}:\d{2}:\d{2}/.exec(full)?.[0] ?? full;
-      time = window.matchMedia("(max-width: 640px)").matches ? compact : full;
-    });
-    // Wire up data-wml-openURL links (logos + footer "Docs" link).
-    WML.Reload();
+  const themeLabel = $derived.by(() => {
+    if (theme.preference === "system") {
+      return `System (${theme.resolvedTheme.label})`;
+    }
+    return theme.resolvedTheme.label;
   });
 
-  // Crossfade the framework word in the heading ("Wails + Svelte") to the name
-  // the user entered ("Wails + <name>"): the old word fades out while the new one
-  // fades in over the same spot.
-  function swapTitleName(name: string): void {
-    const current = titleNameEl.querySelector(".title-name-text:not(.is-outgoing)");
-    if (!current || current.textContent === name) {
-      return;
-    }
-    const incoming = document.createElement("span");
-    incoming.className = "title-name-text is-entering";
-    incoming.textContent = name;
-    current.classList.add("is-outgoing");
-    // The crossfade deliberately manages temporary DOM nodes outside Svelte.
-    // eslint-disable-next-line svelte/no-dom-manipulating
-    titleNameEl.appendChild(incoming);
-    // Force a reflow so the transitions run from the starting state.
-    incoming.getBoundingClientRect();
-    incoming.classList.remove("is-entering");
-    current.classList.add("is-leaving");
-    current.addEventListener(
-      "transitionend",
-      () => {
-        current.remove();
-      },
-      { once: true },
-    );
-  }
+  onMount(() => theme.attach(document.documentElement));
 
-  // Pop the toast with the message Go returned, then auto-dismiss it.
-  function showToast(message: string): void {
-    // eslint-disable-next-line svelte/no-dom-manipulating
-    resultEl.innerText = message;
-    toastEl.classList.add("is-visible");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastEl.classList.remove("is-visible");
-    }, 4000);
-  }
-
-  const doGreet = (): void => {
-    let n = name || "anonymous";
-    swapTitleName(n);
-    GreetService.Greet(n).then(showToast).catch(console.error);
-  };
+  $effect(() => {
+    theme.applyToElement(document.documentElement);
+  });
 </script>
 
-<main class="container">
-  <header class="brand">
-    <span class="brand-mark" data-wml-openURL="https://v3.wails.io">
-      <img src="/wails.png" class="brand-logo" alt="Wails logo" />
-    </span>
-    <span class="brand-badge" data-wml-openURL="https://svelte.dev">
-      <img src="/svelte.svg" alt="Svelte logo" />
-    </span>
-  </header>
+<MainFrame {layout} {railItems} bridge={windowBridge}>
+  {#snippet titleBarLeading()}
+    <button
+      type="button"
+      aria-label="Toggle left sidebar"
+      aria-pressed={layout.leftSidebarOpen}
+      class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+      onclick={() => {
+        layout.toggleLeftSidebar();
+      }}
+    >
+      <PanelLeftIcon class="size-3.5" />
+    </button>
+    <span class="px-1 text-xs font-medium tracking-tight text-sidebar-foreground">fluoWrite</span>
+  {/snippet}
 
-  <h1 class="title">
-    <span class="title-accent">Wails +</span>
-    <span class="title-name" bind:this={titleNameEl}>
-      <span class="title-name-text">Svelte</span>
-    </span>
-  </h1>
-  <p class="subtitle">Build beautiful cross-platform apps with Go and Svelte.</p>
+  {#snippet titleBarTrailing()}
+    <button
+      type="button"
+      aria-label="Toggle right sidebar"
+      aria-pressed={layout.rightSidebarOpen}
+      class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+      onclick={() => {
+        layout.toggleRightSidebar();
+      }}
+    >
+      <PanelRightIcon class="size-3.5" />
+    </button>
+  {/snippet}
 
-  <div class="greet">
-    <div class="input-box">
-      <svg
-        class="input-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
-      </svg>
-      <input
-        aria-label="input"
-        class="input"
-        bind:value={name}
-        type="text"
-        placeholder="Your name"
-        autocomplete="off"
-      />
-      <button aria-label="greet-btn" class="btn" onclick={doGreet}>
-        Greet
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
-        </svg>
-      </button>
-    </div>
+  {#snippet railFooter()}
+    <Tooltip.Root>
+      <Tooltip.Trigger>
+        {#snippet child({ props })}
+          <button
+            {...props}
+            type="button"
+            aria-label={`Cycle theme (${themeLabel})`}
+            class="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+            onclick={() => {
+              theme.cyclePreference();
+            }}
+          >
+            {#if theme.preference === "system"}
+              <MonitorIcon class="size-4" />
+            {:else if theme.resolvedTheme.appearance === "dark"}
+              <MoonIcon class="size-4" />
+            {:else}
+              <SunIcon class="size-4" />
+            {/if}
+          </button>
+        {/snippet}
+      </Tooltip.Trigger>
+      <Tooltip.Content side="right" sideOffset={8}>
+        Theme: {themeLabel}
+      </Tooltip.Content>
+    </Tooltip.Root>
+  {/snippet}
+
+  {#snippet leftSidebarHeader()}
+    <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      {activeRailLabel}
+    </span>
+  {/snippet}
+
+  <div class="flex h-full min-h-64 items-center justify-center p-6">
+    <h1 class="text-lg font-medium tracking-tight text-foreground">fluoWrite</h1>
   </div>
-</main>
 
-<hr class="footer-divider" />
-<footer class="footer">
-  <span class="footer-version">{wailsVersion}</span>
-  <span class="footer-time">
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
-    </svg>
-    <span>{time}</span>
-  </span>
-  <a
-    href="https://v3.wails.io"
-    class="footer-docs"
-    data-wml-openURL="https://v3.wails.io"
-    aria-label="Wails documentation"
-  >
-    Docs
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" />
-    </svg>
-  </a>
-</footer>
+  {#snippet rightSidebarHeader()}
+    <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      Inspector
+    </span>
+  {/snippet}
 
-<div class="toast" bind:this={toastEl} role="status" aria-live="polite">
-  <span class="toast-label">From Go</span>
-  <span aria-label="result" class="toast-msg" bind:this={resultEl}></span>
-</div>
+  {#snippet statusLeading()}
+    <span>{activeRailLabel}</span>
+  {/snippet}
 
-<style>
-  /* Put your standard CSS here */
-</style>
+  {#snippet statusTrailing()}
+    <span>Theme: {themeLabel}</span>
+  {/snippet}
+</MainFrame>

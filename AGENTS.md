@@ -47,6 +47,7 @@ lefthook run pre-commit                # Run all configured pre-commit gates
 4. **Data Integrity & Local-First Safety:** All story/chapter file writes must be atomic (sibling temp file $\rightarrow$ `Sync()` $\rightarrow$ `os.Rename`), serialized per chapter, and path-validated to stay strictly inside the active story root. Never discard unsaved editor buffers on error or render unsanitized Markdown via `{@html}`.
 5. **Git Boundaries:** Always work on an `issue/FW-<N>` branch off `main` using iterative, atomic commits formatted as `FW-<N>: [<TYPE>=<SCOPE>] <Summary>`. Stage explicit file paths only (never `git add .` / `-A`). **Never** commit to `main`, push, merge, rebase, run destructive Git commands, or add AI attribution (`Co-Authored-By:`) trailers without explicit user permission.
 6. **Preserve Unrelated Work:** Never revert, overwrite, or include pre-existing uncommitted user changes found in `git status`.
+7. **No Unsolicited UI Filler Copy:** Do not add unrequested placeholder prose, helper hints, taglines, or boilerplate labels (e.g. `"Ready"`, `"Placeholder slot..."`, shortcut tips) to UI modules or views unless explicitly specified.
 
 ## Reference Docs (Read When Triggered)
 
