@@ -38,7 +38,7 @@
     firstChapter,
     type ProjectManifest,
   } from "$lib/project/manuscript";
-  import { chapterDraft, type ChapterDraft } from "$lib/project/draft";
+  import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
 
   let project = $state<ProjectManifest | null>(null);
@@ -127,6 +127,18 @@
     });
   }
 
+  function handleSaveShortcut(event: KeyboardEvent): void {
+    if (
+      !(windowBridge.isMac() ? event.metaKey : event.ctrlKey) ||
+      event.altKey ||
+      event.shiftKey ||
+      event.key.toLowerCase() !== "s"
+    )
+      return;
+    event.preventDefault();
+    if (!newProjectOpen) void runProjectOperation(persistProject);
+  }
+
   async function runProjectOperation(operation: () => Promise<void>): Promise<void> {
     if (projectBusy) return;
     projectBusy = true;
@@ -176,6 +188,8 @@
   });
 </script>
 
+<svelte:window onkeydown={handleSaveShortcut} />
+
 <MainFrame {layout} {railItems} bridge={windowBridge}>
   {#snippet titleBarLeading()}
     <button
@@ -193,6 +207,9 @@
       busy={projectBusy}
       openProject={() => void switchProject(() => OpenProject(localization.t("project.open")))}
       newProject={() => (newProjectOpen = true)}
+      saveProject={() => void runProjectOperation(persistProject)}
+      canSave={project !== null}
+      shortcut={windowBridge.isMac() ? "⌘S" : "Ctrl+S"}
     />
   {/snippet}
 
@@ -278,7 +295,14 @@
   {/if}
   {#if chapter}
     {#key editorKey}
-      <MarkdownEditor text={chapter.text} label={chapterName(chapter.path)} />
+      <MarkdownEditor
+        text={chapter.text}
+        label={chapterName(chapter.path)}
+        locked={projectBusy || newProjectOpen}
+        edit={(text: string) => {
+          if (chapter) chapter.text = editDraft(chapter, text);
+        }}
+      />
     {/key}
   {:else}
     <div class="flex h-full min-h-64 items-center justify-center p-6">

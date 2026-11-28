@@ -5,10 +5,16 @@
   let {
     openProject,
     newProject,
+    saveProject,
+    canSave,
+    shortcut,
     busy,
   }: {
     openProject: () => void;
     newProject: () => void;
+    saveProject: () => void;
+    canSave: boolean;
+    shortcut: string;
     busy: boolean;
   } = $props();
 </script>
@@ -38,6 +44,14 @@
         class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
       >
         {localization.t("project.open")}
+      </DropdownMenu.Item>
+      <DropdownMenu.Item
+        disabled={busy || !canSave}
+        onSelect={saveProject}
+        class="flex cursor-default justify-between gap-4 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+      >
+        {localization.t("project.save")}
+        <kbd class="text-xs text-muted-foreground">{shortcut}</kbd>
       </DropdownMenu.Item>
     </DropdownMenu.Content>
   </DropdownMenu.Portal>
