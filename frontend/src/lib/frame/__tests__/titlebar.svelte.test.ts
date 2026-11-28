@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createTitleBarController } from "../titlebar.svelte";
+import { createTitleBarController } from "../titlebar-state.svelte";
 import { FRAME_DEFAULTS } from "../types";
 
 describe("createTitleBarController", () => {

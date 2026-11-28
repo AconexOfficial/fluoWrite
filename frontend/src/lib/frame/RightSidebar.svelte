@@ -1,0 +1,45 @@
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { cn } from "$lib/utils.js";
+  import { FRAME_DEFAULTS } from "./types";
+
+  interface Props {
+    open: boolean;
+    widthPx?: number;
+    header?: Snippet;
+    children?: Snippet;
+    class?: string;
+  }
+
+  let {
+    open,
+    widthPx = FRAME_DEFAULTS.rightSidebarWidth,
+    header,
+    children,
+    class: className,
+  }: Props = $props();
+</script>
+
+<aside
+  aria-label="Right sidebar"
+  aria-hidden={!open}
+  style:width={open ? `${String(widthPx)}px` : "0px"}
+  class={cn(
+    "flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground transition-[width,opacity,visibility] duration-200 ease-out",
+    open
+      ? "pointer-events-auto visible border-l border-sidebar-border/60 opacity-100"
+      : "pointer-events-none invisible opacity-0",
+    className,
+  )}
+>
+  <div style:width="{widthPx}px" class="flex h-full min-h-0 flex-col">
+    {#if header}
+      <div class="shrink-0 border-b border-sidebar-border/60 px-3 py-2.5">
+        {@render header()}
+      </div>
+    {/if}
+    <div class="min-h-0 flex-1 overflow-y-auto p-3">
+      {@render children?.()}
+    </div>
+  </div>
+</aside>
