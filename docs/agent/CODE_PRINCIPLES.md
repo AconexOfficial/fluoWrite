@@ -55,6 +55,7 @@ This document defines engineering principles, architectural boundaries, commenti
 - **Deep Inheritance & Speculative Abstractions:** Multi-level class hierarchies or "manager/factory" wrappers with only one concrete type.
 - **Silent Failure:** Empty `catch {}` blocks, `_ = err`, or discarding unsaved user text when an auto-save fails.
 - **Circular Dependencies:** Modules depending on each other in a cycle.
+- **Unsolicited UI Filler Copy:** Adding unrequested helper descriptions, placeholder prose, tutorial hints, or boilerplate labels (e.g., `"Ready"`, `"Placeholder slot..."`) to components or views. Keep unspecified surfaces clean and minimal.
 
 ---
 
