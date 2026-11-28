@@ -22,6 +22,7 @@
 
   let title = $state("");
   const name = $derived(title.trim());
+  const nameLabel = $derived(localization.t("project.title"));
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
@@ -37,13 +38,16 @@
 >
   <Dialog.Content showCloseButton={!busy}>
     <Dialog.Header>
-      <Dialog.Title>{localization.t("project.new")}</Dialog.Title>
+      <Dialog.Title>{localization.t("project.newTitle")}</Dialog.Title>
     </Dialog.Header>
     <form onsubmit={submit} class="grid gap-4">
-      <label class="grid gap-2 text-sm">
-        {localization.t("project.title")}
-        <Input required readonly={busy} bind:value={title} />
-      </label>
+      <Input
+        aria-label={nameLabel}
+        placeholder={nameLabel}
+        required
+        readonly={busy}
+        bind:value={title}
+      />
       {#if directory}
         <Dialog.Description class="break-all select-text">{directory}{name}</Dialog.Description>
       {/if}

@@ -31,7 +31,7 @@
 >
   <Dialog.Content showCloseButton={!busy}>
     <Dialog.Header>
-      <Dialog.Title>{localization.t("project.open")}</Dialog.Title>
+      <Dialog.Title>{localization.t("project.openTitle")}</Dialog.Title>
     </Dialog.Header>
     {#if error}
       <p role="alert" class="text-destructive">{localization.t("project.failed")}: {error}</p>
