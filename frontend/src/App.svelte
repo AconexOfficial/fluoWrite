@@ -19,10 +19,15 @@
   import LanguagePicker from "$lib/frame/LanguagePicker.svelte";
   import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
-  import { OpenProject, ReadChapter } from "../bindings/fluowrite/backend/services/projectservice";
+  import {
+    NewProject,
+    OpenProject,
+    ReadChapter,
+  } from "../bindings/fluowrite/backend/services/projectservice";
   import type { Manifest } from "../bindings/fluowrite/backend/internal/project/models";
   import ManuscriptTree from "$lib/project/ManuscriptTree.svelte";
   import MarkdownEditor from "$lib/project/MarkdownEditor.svelte";
+  import NewProjectDialog from "$lib/project/NewProjectDialog.svelte";
   import {
     chapterName,
     deserializeManifest,
@@ -33,6 +38,7 @@
   let project = $state<ProjectManifest | null>(null);
   let projectBusy = $state(false);
   let projectError = $state("");
+  let newProjectOpen = $state(false);
   let chapter = $state<{ path: string; text: string }>();
   let editorKey = $state(0);
   async function loadChapter(path: string): Promise<void> {
@@ -122,6 +128,7 @@
     <ProjectMenu
       busy={projectBusy}
       openProject={() => void switchProject(() => OpenProject(localization.t("project.open")))}
+      newProject={() => (newProjectOpen = true)}
     />
   {/snippet}
 
@@ -230,3 +237,9 @@
     </Tooltip.Root>
   {/snippet}
 </MainFrame>
+
+<NewProjectDialog
+  bind:open={newProjectOpen}
+  create={(title: string) =>
+    void switchProject(() => NewProject(title, localization.t("project.chooseParent")))}
+/>
