@@ -88,7 +88,7 @@
     <Dialog.Header>
       <Dialog.Title>{localization.t("project.newTitle")}</Dialog.Title>
     </Dialog.Header>
-    <form onsubmit={submit} class="grid gap-4">
+    <form onsubmit={submit} class="grid min-w-0 grid-cols-1 gap-4">
       <div class="relative">
         <Input
           aria-label={nameLabel}
@@ -116,10 +116,14 @@
           </span>
         {/if}
       </div>
-      <div class="space-y-1">
+      <div class="min-w-0 space-y-1">
         {#if snapshot}
-          <Dialog.Description class="break-all select-text">
-            {snapshot.directory}{name}
+          <Dialog.Description
+            dir="rtl"
+            class="min-w-0 truncate text-left select-text"
+            title={`${snapshot.directory}${name}`}
+          >
+            <span dir="ltr">{snapshot.directory}{name}</span>
           </Dialog.Description>
         {/if}
         <div id={statusID} role="status" aria-atomic="true" class="min-h-5 text-sm">
