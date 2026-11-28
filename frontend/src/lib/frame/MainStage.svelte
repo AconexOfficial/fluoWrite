@@ -3,10 +3,10 @@
   import { cn } from "$lib/utils.js";
 
   interface Props {
-    header?: Snippet;
-    children?: Snippet;
+    header?: Snippet | undefined;
+    children?: Snippet | undefined;
     scrollable?: boolean;
-    class?: string;
+    class?: string | undefined;
   }
 
   let { header, children, scrollable = true, class: className }: Props = $props();

@@ -6,9 +6,9 @@
   interface Props {
     open: boolean;
     widthPx?: number;
-    header?: Snippet;
-    children?: Snippet;
-    class?: string;
+    header?: Snippet | undefined;
+    children?: Snippet | undefined;
+    class?: string | undefined;
   }
 
   let {

@@ -11,10 +11,10 @@
     railItems?: readonly ActivityRailItem[];
     activeRailId: string;
     onSelectRailItem: (id: string) => void;
-    railFooter?: Snippet;
-    header?: Snippet;
-    children?: Snippet;
-    class?: string;
+    railFooter?: Snippet | undefined;
+    header?: Snippet | undefined;
+    children?: Snippet | undefined;
+    class?: string | undefined;
   }
 
   let {

@@ -5,11 +5,11 @@
 
   interface Props {
     heightPx?: number;
-    leading?: Snippet;
-    center?: Snippet;
-    trailing?: Snippet;
-    children?: Snippet;
-    class?: string;
+    leading?: Snippet | undefined;
+    center?: Snippet | undefined;
+    trailing?: Snippet | undefined;
+    children?: Snippet | undefined;
+    class?: string | undefined;
   }
 
   let {
