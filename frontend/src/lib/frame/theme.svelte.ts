@@ -124,16 +124,18 @@ export function createThemeController(options: ThemeControllerOptions = {}): The
   const windowBridge = options.windowBridge ?? null;
   const defaultPreference = options.defaultPreference ?? "system";
 
-  let registry = $state<Record<string, ThemeDefinition>>({
+  const initialRegistry: Record<string, ThemeDefinition> = {
     [BUILTIN_THEMES.light.id]: BUILTIN_THEMES.light,
     [BUILTIN_THEMES.dark.id]: BUILTIN_THEMES.dark,
-  });
+  };
 
   if (options.initialThemes) {
     for (const def of options.initialThemes) {
-      registry[def.id] = def;
+      initialRegistry[def.id] = def;
     }
   }
+
+  let registry = $state<Record<string, ThemeDefinition>>(initialRegistry);
 
   let preference = $state<ThemePreference>(loadPreference(storage, storageKey, defaultPreference));
   let systemDark = $state(mediaQuery?.matches ?? false);
