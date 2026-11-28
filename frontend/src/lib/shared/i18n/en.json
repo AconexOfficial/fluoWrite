@@ -9,6 +9,7 @@
   "project.unsaved": "Unsaved changes",
   "project.unsavedPrompt": "Save your changes before continuing?",
   "project.discard": "Discard",
+  "project.export": "Include {{chapter}} in export",
   "project.failed": "Project operation failed",
   "common.close": "Close",
   "command.title": "Command Palette",

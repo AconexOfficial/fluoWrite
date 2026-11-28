@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
   import { Events, Window } from "@wailsio/runtime";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import GlobeIcon from "@lucide/svelte/icons/globe";
@@ -46,11 +47,14 @@
   let projectError = $state("");
   let newProjectOpen = $state(false);
   let chapter = $state<ChapterDraft>();
+  const exportChanges = new SvelteMap<string, boolean>();
   let decide = $state<((decision: SaveDecision) => void) | undefined>();
   let saveFailed = $state(false);
   let editorKey = $state(0);
   const dirty = $derived(
-    (chapter !== undefined && chapter.original !== chapter.text) || saveFailed,
+    (chapter !== undefined && chapter.original !== chapter.text) ||
+      exportChanges.size > 0 ||
+      saveFailed,
   );
 
   async function loadChapter(path: string): Promise<void> {
@@ -81,6 +85,7 @@
   }
 
   function resetPendingChanges(): void {
+    exportChanges.clear();
     saveFailed = false;
   }
 
@@ -91,6 +96,7 @@
         ...(chapter
           ? { chapter: { path: chapter.path, original: chapter.original, text: chapter.text } }
           : {}),
+        export: Object.fromEntries(exportChanges),
       });
       project = deserializeManifest(saved);
       if (chapter) chapter.original = chapter.text;
@@ -284,6 +290,11 @@
         selected={chapter?.path}
         busy={projectBusy}
         select={(path: string) => void selectChapter(path)}
+        {exportChanges}
+        setExport={(path: string, original: boolean, include: boolean) => {
+          if (include === original) exportChanges.delete(path);
+          else exportChanges.set(path, include);
+        }}
       />
     {/if}
   {/snippet}

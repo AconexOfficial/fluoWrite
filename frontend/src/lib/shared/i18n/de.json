@@ -9,6 +9,7 @@
   "project.unsaved": "Ungespeicherte Änderungen",
   "project.unsavedPrompt": "Möchtest du deine Änderungen speichern, bevor du fortfährst?",
   "project.discard": "Verwerfen",
+  "project.export": "{{chapter}} beim Export einschließen",
   "project.failed": "Projektvorgang fehlgeschlagen",
   "common.close": "Schließen",
   "command.title": "Befehlspalette",

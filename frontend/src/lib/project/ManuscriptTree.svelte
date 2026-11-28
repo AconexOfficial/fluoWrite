@@ -1,15 +1,21 @@
 <script lang="ts">
   import { chapterName, type ManuscriptBlock } from "./manuscript";
+  import { localization } from "$lib/shared/i18n/localization.svelte";
+
   let {
     blocks,
     selected,
     busy,
     select,
+    exportChanges,
+    setExport,
   }: {
     blocks: ManuscriptBlock[];
     selected?: string | undefined;
     busy: boolean;
     select: (path: string) => void;
+    exportChanges: ReadonlyMap<string, boolean>;
+    setExport: (path: string, original: boolean, include: boolean) => void;
   } = $props();
 </script>
 
@@ -40,6 +46,16 @@
             >
               {chapterName(block.path)}
             </button>
+            <input
+              type="checkbox"
+              title={localization.t("project.export", { chapter: chapterName(block.path) })}
+              aria-label={localization.t("project.export", { chapter: chapterName(block.path) })}
+              disabled={busy}
+              checked={exportChanges.get(block.path) ?? block.export}
+              onchange={(event) => {
+                setExport(block.path, block.export, event.currentTarget.checked);
+              }}
+            />
           </div>
         {/if}
       </li>
