@@ -137,6 +137,10 @@ func promptProjectFolder(title string) (string, error) {
 		dialog.AttachToWindow(window)
 	}
 	folder, err := dialog.PromptForSingleSelection()
+	// Wails' Windows picker returns an internal cancellation sentinel.
+	if err != nil && err.Error() == "cancelled by user" {
+		return "", nil
+	}
 	if err != nil {
 		return "", fmt.Errorf("select project folder: %w", err)
 	}
