@@ -1,0 +1,2 @@
+# Require package versions to be at least seven days old (minutes).
+minimumReleaseAge: 10080

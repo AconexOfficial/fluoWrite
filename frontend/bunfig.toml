@@ -1,0 +1,3 @@
+[install]
+# Require package versions to be at least seven days old (seconds).
+minimumReleaseAge = 604800

@@ -1,0 +1,55 @@
+version: "2"
+linters:
+  default: all
+  disable:
+    - depguard
+    - gomodguard
+    - exhaustruct
+    - exhaustruct_v5
+    - nlreturn
+    - wsl
+    - wsl_v5
+    - varnamelen
+    - mnd
+    - godox
+    - paralleltest
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+    revive:
+      enable-all-rules: true
+      rules:
+        - name: add-constant
+          disabled: true
+        - name: line-length-limit
+          arguments: [120]
+    gosec:
+      excludes:
+        - G304
+    wrapcheck:
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - errors.Join(
+  exclusions:
+    generated: strict
+    paths:
+      - frontend/
+      - build/
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

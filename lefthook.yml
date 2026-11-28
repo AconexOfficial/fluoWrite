@@ -1,0 +1,30 @@
+pre-commit:
+  parallel: true
+  commands:
+    go-lint:
+      glob: "*.go"
+      run: golangci-lint run ./...
+    go-test:
+      glob: "*.go"
+      run: go test -race ./...
+    fe-format:
+      root: "frontend/"
+      glob: "*.{ts,js,svelte,css,json}"
+      run: npm run format:check
+    fe-lint:
+      root: "frontend/"
+      glob: "*.{ts,js,svelte}"
+      run: npm run lint
+    fe-test:
+      root: "frontend/"
+      glob: "*.{ts,svelte}"
+      run: npm run test
+    fe-types:
+      root: "frontend/"
+      glob: "*.{ts,svelte}"
+      run: npm run check
+
+commit-msg:
+  commands:
+    validate-format:
+      run: node scripts/validate-commit-msg.mjs "{1}"

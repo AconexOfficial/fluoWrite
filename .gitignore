@@ -1,0 +1,16 @@
+.task
+.wails
+bin
+frontend/dist
+frontend/coverage/
+/backend-coverage.out
+/backend-coverage.html
+frontend/node_modules
+
+/fluowrite.exe
+/wails_windows_*.syso
+
+.env*
+.DS_Store
+Thumbs.db
+/sample-story/.backups/
