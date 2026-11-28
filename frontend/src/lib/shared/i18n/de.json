@@ -16,7 +16,7 @@
   "shell.statusBar": "Statusleiste",
   "shell.toggleLeftSidebar": "Linke Seitenleiste ein- oder ausblenden",
   "shell.toggleRightSidebar": "Rechte Seitenleiste ein- oder ausblenden",
-  "theme.current": "Farbschema: {{theme}}",
+  "theme.label": "Farbschema",
   "theme.cycle": "Farbschema wechseln ({{theme}})",
   "theme.system": "System ({{theme}})",
   "theme.light": "Hell",

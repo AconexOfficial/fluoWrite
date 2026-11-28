@@ -16,7 +16,7 @@
   "shell.statusBar": "Status bar",
   "shell.toggleLeftSidebar": "Toggle left sidebar",
   "shell.toggleRightSidebar": "Toggle right sidebar",
-  "theme.current": "Theme: {{theme}}",
+  "theme.label": "Theme",
   "theme.cycle": "Cycle theme ({{theme}})",
   "theme.system": "System ({{theme}})",
   "theme.light": "Light",

@@ -22,8 +22,8 @@ describe("interface localization", () => {
     localization.setLocale("de");
     expect(getSearch()).toBe("Suche");
     expect(root.lang).toBe("de");
-    expect(localization.t("theme.current", { theme: localization.t("theme.dark") })).toBe(
-      "Farbschema: Dunkel",
+    expect(localization.t("theme.system", { theme: localization.t("theme.dark") })).toBe(
+      "System (Dunkel)",
     );
 
     const relaunched = createLocalization(storage, root);

@@ -109,7 +109,7 @@
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="right" sideOffset={8}>
-        {localization.t("theme.current", { theme: themeLabel })}
+        {localization.t("theme.label")}
       </Tooltip.Content>
     </Tooltip.Root>
   {/snippet}
@@ -135,6 +135,15 @@
   {/snippet}
 
   {#snippet statusTrailing()}
-    <span>{localization.t("theme.current", { theme: themeLabel })}</span>
+    <Tooltip.Root>
+      <Tooltip.Trigger>
+        {#snippet child({ props })}
+          <span {...props}>{themeLabel}</span>
+        {/snippet}
+      </Tooltip.Trigger>
+      <Tooltip.Content side="top">
+        {localization.t("theme.label")}
+      </Tooltip.Content>
+    </Tooltip.Root>
   {/snippet}
 </MainFrame>
