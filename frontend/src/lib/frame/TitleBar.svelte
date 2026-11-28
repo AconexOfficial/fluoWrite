@@ -4,6 +4,7 @@
   import SquareIcon from "@lucide/svelte/icons/square";
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
+  import { localization } from "$lib/shared/i18n/localization.svelte";
   import { cn } from "$lib/utils.js";
   import { createTitleBarController } from "./titlebar-state.svelte";
   import { FRAME_DEFAULTS, type WindowControlsBridge } from "./types";
@@ -103,7 +104,7 @@
 >
   <header
     bind:this={headerEl}
-    aria-label="Application titlebar"
+    aria-label={localization.t("window.titleBar")}
     style:height="{heightPx}px"
     class={cn(
       "wails-drag flex items-center justify-between gap-2 border-b border-sidebar-border/70 bg-sidebar px-2 text-xs text-sidebar-foreground transition-opacity duration-200 ease-out",
@@ -120,19 +121,19 @@
         <div class="wails-no-drag mr-1 flex items-center gap-1.5 px-1">
           <button
             type="button"
-            aria-label="Close window"
+            aria-label={localization.t("window.close")}
             class="size-3 rounded-full bg-red-500/85 transition-opacity hover:opacity-100"
             onclick={() => void resolvedBridge.close()}
           ></button>
           <button
             type="button"
-            aria-label="Minimise window"
+            aria-label={localization.t("window.minimise")}
             class="size-3 rounded-full bg-amber-400/85 transition-opacity hover:opacity-100"
             onclick={() => void resolvedBridge.minimise()}
           ></button>
           <button
             type="button"
-            aria-label={maximised ? "Restore window" : "Maximise window"}
+            aria-label={localization.t(maximised ? "window.restore" : "window.maximise")}
             class="size-3 rounded-full bg-emerald-500/85 transition-opacity hover:opacity-100"
             onclick={() => void resolvedBridge.toggleMaximise()}
           ></button>
@@ -164,7 +165,7 @@
         <div class="wails-no-drag ml-1 flex items-center">
           <button
             type="button"
-            aria-label="Minimise window"
+            aria-label={localization.t("window.minimise")}
             class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             onclick={() => void resolvedBridge.minimise()}
           >
@@ -172,7 +173,7 @@
           </button>
           <button
             type="button"
-            aria-label={maximised ? "Restore window" : "Maximise window"}
+            aria-label={localization.t(maximised ? "window.restore" : "window.maximise")}
             class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             onclick={() => void resolvedBridge.toggleMaximise()}
           >
@@ -184,7 +185,7 @@
           </button>
           <button
             type="button"
-            aria-label="Close window"
+            aria-label={localization.t("window.close")}
             class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive hover:text-white"
             onclick={() => void resolvedBridge.close()}
           >

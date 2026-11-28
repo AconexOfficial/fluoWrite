@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
+  import { localization } from "$lib/shared/i18n/localization.svelte";
   import { cn } from "$lib/utils.js";
   import { FRAME_DEFAULTS, type ActivityRailItem } from "./types";
 
@@ -37,7 +38,7 @@
 
 <div class={cn("flex h-full min-h-0 shrink-0 bg-sidebar text-sidebar-foreground", className)}>
   <nav
-    aria-label="Activity rail"
+    aria-label={localization.t("shell.activityRail")}
     style:width="{railWidthPx}px"
     class="flex h-full shrink-0 flex-col border-r border-sidebar-border/60"
   >
@@ -97,7 +98,7 @@
   </nav>
 
   <aside
-    aria-label="Left sidebar"
+    aria-label={localization.t("shell.leftSidebar")}
     aria-hidden={!open}
     style:width={open ? `${String(widthPx)}px` : "0px"}
     class={cn(

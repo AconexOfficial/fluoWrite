@@ -1,0 +1,2 @@
+# Wails generates bindings with LF line endings on every platform.
+frontend/bindings/** text eol=lf
