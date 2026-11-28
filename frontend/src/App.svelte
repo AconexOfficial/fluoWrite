@@ -19,18 +19,42 @@
   import LanguagePicker from "$lib/frame/LanguagePicker.svelte";
   import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
-  import { OpenProject } from "../bindings/fluowrite/backend/services/projectservice";
+  import { OpenProject, ReadChapter } from "../bindings/fluowrite/backend/services/projectservice";
   import type { Manifest } from "../bindings/fluowrite/backend/internal/project/models";
-  import { deserializeManifest, type ProjectManifest } from "$lib/project/manuscript";
+  import ManuscriptTree from "$lib/project/ManuscriptTree.svelte";
+  import MarkdownEditor from "$lib/project/MarkdownEditor.svelte";
+  import {
+    chapterName,
+    deserializeManifest,
+    firstChapter,
+    type ProjectManifest,
+  } from "$lib/project/manuscript";
 
   let project = $state<ProjectManifest | null>(null);
   let projectBusy = $state(false);
   let projectError = $state("");
+  let chapter = $state<{ path: string; text: string }>();
+  let editorKey = $state(0);
+  async function loadChapter(path: string): Promise<void> {
+    chapter = { path, text: await ReadChapter(path) };
+    editorKey++;
+  }
+
+  async function selectChapter(path: string): Promise<void> {
+    if (path === chapter?.path) return;
+    await runProjectOperation(async () => {
+      await loadChapter(path);
+    });
+  }
+
   async function switchProject(pick: () => Promise<Manifest | null>): Promise<void> {
     await runProjectOperation(async () => {
       const opened = await pick();
       if (!opened) return;
       project = deserializeManifest(opened);
+      chapter = undefined;
+      const path = firstChapter(project.manuscript);
+      if (path !== undefined) await loadChapter(path);
     });
   }
 
@@ -157,14 +181,31 @@
     </span>
   {/snippet}
 
+  {#snippet leftSidebar()}
+    {#if layout.activeRailId === "manuscript" && project}
+      <ManuscriptTree
+        blocks={project.manuscript}
+        selected={chapter?.path}
+        busy={projectBusy}
+        select={(path: string) => void selectChapter(path)}
+      />
+    {/if}
+  {/snippet}
+
   {#if projectError}
     <div role="alert" class="border-b p-3 text-sm text-destructive">
       {localization.t("project.failed")}: {projectError}
     </div>
   {/if}
-  <div class="flex h-full min-h-64 items-center justify-center p-6">
-    <h1 class="text-lg font-medium tracking-tight text-foreground">fluoWrite</h1>
-  </div>
+  {#if chapter}
+    {#key editorKey}
+      <MarkdownEditor text={chapter.text} label={chapterName(chapter.path)} />
+    {/key}
+  {:else}
+    <div class="flex h-full min-h-64 items-center justify-center p-6">
+      <h1 class="text-lg font-medium tracking-tight text-foreground">fluoWrite</h1>
+    </div>
+  {/if}
 
   {#snippet rightSidebarHeader()}
     <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
