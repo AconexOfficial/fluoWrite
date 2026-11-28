@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { localization } from "$lib/shared/i18n/localization.svelte";
   import { cn } from "$lib/utils.js";
   import { FRAME_DEFAULTS } from "./types";
 
@@ -23,7 +24,7 @@
 </script>
 
 <aside
-  aria-label="Right sidebar"
+  aria-label={localization.t("shell.rightSidebar")}
   aria-hidden={!open}
   style:width={open ? `${String(widthPx)}px` : "0px"}
   class={cn(

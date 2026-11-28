@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import { localization } from "$lib/shared/i18n/localization.svelte";
   import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
   import Command from "./command.svelte";
   import type { Command as CommandPrimitive, Dialog as DialogPrimitive } from "bits-ui";
@@ -9,8 +10,8 @@
     open = $bindable(false),
     ref = $bindable(null),
     value = $bindable(""),
-    title = "Command Palette",
-    description = "Search for a command to run...",
+    title,
+    description,
     showCloseButton = false,
     portalProps,
     children,
@@ -29,8 +30,8 @@
 
 <Dialog.Root bind:open {...restProps}>
   <Dialog.Header class="sr-only">
-    <Dialog.Title>{title}</Dialog.Title>
-    <Dialog.Description>{description}</Dialog.Description>
+    <Dialog.Title>{title ?? localization.t("command.title")}</Dialog.Title>
+    <Dialog.Description>{description ?? localization.t("command.description")}</Dialog.Description>
   </Dialog.Header>
   <Dialog.Content
     class={cn("top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0", className)}

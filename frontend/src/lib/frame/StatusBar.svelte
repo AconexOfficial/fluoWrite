@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { localization } from "$lib/shared/i18n/localization.svelte";
   import { cn } from "$lib/utils.js";
   import { FRAME_DEFAULTS } from "./types";
 
@@ -23,7 +24,7 @@
 </script>
 
 <footer
-  aria-label="Status bar"
+  aria-label={localization.t("shell.statusBar")}
   style:height="{heightPx}px"
   class={cn(
     "flex shrink-0 items-center justify-between gap-3 border-t border-sidebar-border/60 bg-sidebar px-3 text-xs text-muted-foreground",

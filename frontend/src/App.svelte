@@ -16,26 +16,35 @@
     createWailsWindowBridge,
     type ActivityRailItem,
   } from "$lib/frame/index.js";
+  import LanguagePicker from "$lib/frame/LanguagePicker.svelte";
+  import { localization } from "$lib/shared/i18n/localization.svelte";
 
-  const railItems: readonly ActivityRailItem[] = [
-    { id: "manuscript", label: "Manuscript", icon: BookOpenIcon },
-    { id: "world", label: "World", icon: GlobeIcon },
-    { id: "search", label: "Search", icon: SearchIcon },
-  ];
+  const railItems = $derived<readonly ActivityRailItem[]>([
+    { id: "manuscript", label: localization.t("shell.manuscript"), icon: BookOpenIcon },
+    { id: "world", label: localization.t("shell.world"), icon: GlobeIcon },
+    { id: "search", label: localization.t("shell.search"), icon: SearchIcon },
+  ]);
 
   const windowBridge = createWailsWindowBridge();
   const layout = createFrameLayout({ defaultActiveRailId: "manuscript" });
   const theme = createThemeController({ windowBridge });
 
   const activeRailLabel = $derived(
-    railItems.find((item) => item.id === layout.activeRailId)?.label ?? "Panel",
+    railItems.find((item) => item.id === layout.activeRailId)?.label ??
+      localization.t("shell.panel"),
   );
 
   const themeLabel = $derived.by(() => {
-    if (theme.preference === "system") {
-      return `System (${theme.resolvedTheme.label})`;
+    let label = theme.resolvedTheme.label;
+    switch (theme.resolvedTheme.id) {
+      case "light":
+        label = localization.t("theme.light");
+        break;
+      case "dark":
+        label = localization.t("theme.dark");
+        break;
     }
-    return theme.resolvedTheme.label;
+    return theme.preference === "system" ? localization.t("theme.system", { theme: label }) : label;
   });
 
   onMount(() => theme.attach(document.documentElement));
@@ -49,7 +58,7 @@
   {#snippet titleBarLeading()}
     <button
       type="button"
-      aria-label="Toggle left sidebar"
+      aria-label={localization.t("shell.toggleLeftSidebar")}
       aria-pressed={layout.leftSidebarOpen}
       class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
       onclick={() => {
@@ -64,7 +73,7 @@
   {#snippet titleBarTrailing()}
     <button
       type="button"
-      aria-label="Toggle right sidebar"
+      aria-label={localization.t("shell.toggleRightSidebar")}
       aria-pressed={layout.rightSidebarOpen}
       class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
       onclick={() => {
@@ -76,13 +85,14 @@
   {/snippet}
 
   {#snippet railFooter()}
+    <LanguagePicker />
     <Tooltip.Root>
       <Tooltip.Trigger>
         {#snippet child({ props })}
           <button
             {...props}
             type="button"
-            aria-label={`Cycle theme (${themeLabel})`}
+            aria-label={localization.t("theme.cycle", { theme: themeLabel })}
             class="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
             onclick={() => {
               theme.cyclePreference();
@@ -99,7 +109,7 @@
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="right" sideOffset={8}>
-        Theme: {themeLabel}
+        {localization.t("theme.current", { theme: themeLabel })}
       </Tooltip.Content>
     </Tooltip.Root>
   {/snippet}
@@ -116,7 +126,7 @@
 
   {#snippet rightSidebarHeader()}
     <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-      Inspector
+      {localization.t("shell.inspector")}
     </span>
   {/snippet}
 
@@ -125,6 +135,6 @@
   {/snippet}
 
   {#snippet statusTrailing()}
-    <span>Theme: {themeLabel}</span>
+    <span>{localization.t("theme.current", { theme: themeLabel })}</span>
   {/snippet}
 </MainFrame>
