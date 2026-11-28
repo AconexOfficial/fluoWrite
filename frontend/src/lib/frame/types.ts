@@ -18,8 +18,8 @@ export const FRAME_DEFAULTS = {
   maxSidebarWidth: 420,
   railWidth: 48,
   titleBarHeight: 40,
-  titleBarTriggerZone: 14,
-  titleBarHideDelayMs: 280,
+  titleBarTriggerZone: 40,
+  titleBarHideDelayMs: 350,
   statusBarHeight: 28,
 } as const;
 

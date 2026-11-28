@@ -35,7 +35,7 @@
   <nav
     aria-label="Activity rail"
     style:width="{railWidthPx}px"
-    class="flex h-full shrink-0 flex-col items-center justify-between border-r border-sidebar-border/60 py-2"
+    class="flex h-full shrink-0 flex-col items-center justify-between border-r border-sidebar-border/60 pt-10 pb-2"
   >
     <div class="flex flex-col items-center gap-1.5">
       {#each railItems as item (item.id)}

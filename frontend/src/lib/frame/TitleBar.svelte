@@ -97,99 +97,101 @@
   }
 </script>
 
-<header
-  bind:this={headerEl}
-  aria-label="Application titlebar"
-  style:height="{heightPx}px"
-  class={cn(
-    "wails-drag flex items-center justify-between gap-2 border-b border-sidebar-border/70 bg-sidebar/95 px-2 text-xs text-sidebar-foreground backdrop-blur-md transition-[transform,opacity] duration-200 ease-out",
-    autoHide ? "fixed inset-x-0 top-0 z-40 shadow-sm" : "relative z-40 shrink-0",
-    autoHide && !controller.revealed
-      ? "pointer-events-none -translate-y-full opacity-0"
-      : "pointer-events-auto translate-y-0 opacity-100",
-    className,
-  )}
-  onfocusin={() => {
-    controller.handleFocusIn();
-  }}
-  onfocusout={handleFocusOut}
+<div
+  style:height={controller.revealed ? `${String(heightPx)}px` : "0px"}
+  class="shrink-0 overflow-hidden transition-[height] duration-200 ease-out"
 >
-  <div class="flex min-w-0 items-center gap-1.5">
-    {#if isMac}
-      <div class="wails-no-drag mr-1 flex items-center gap-1.5 px-1">
-        <button
-          type="button"
-          aria-label="Close window"
-          class="size-3 rounded-full bg-red-500/85 transition-opacity hover:opacity-100"
-          onclick={() => void resolvedBridge.close()}
-        ></button>
-        <button
-          type="button"
-          aria-label="Minimise window"
-          class="size-3 rounded-full bg-amber-400/85 transition-opacity hover:opacity-100"
-          onclick={() => void resolvedBridge.minimise()}
-        ></button>
-        <button
-          type="button"
-          aria-label={maximised ? "Restore window" : "Maximise window"}
-          class="size-3 rounded-full bg-emerald-500/85 transition-opacity hover:opacity-100"
-          onclick={() => void resolvedBridge.toggleMaximise()}
-        ></button>
-      </div>
-    {/if}
-    {#if leading}
-      <div class="wails-no-drag flex items-center gap-1">
-        {@render leading()}
-      </div>
-    {/if}
-  </div>
+  <header
+    bind:this={headerEl}
+    aria-label="Application titlebar"
+    style:height="{heightPx}px"
+    class={cn(
+      "wails-drag flex items-center justify-between gap-2 border-b border-sidebar-border/70 bg-sidebar px-2 text-xs text-sidebar-foreground transition-opacity duration-200 ease-out",
+      controller.revealed ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
+      className,
+    )}
+    onfocusin={() => {
+      controller.handleFocusIn();
+    }}
+    onfocusout={handleFocusOut}
+  >
+    <div class="flex min-w-0 items-center gap-1.5">
+      {#if isMac}
+        <div class="wails-no-drag mr-1 flex items-center gap-1.5 px-1">
+          <button
+            type="button"
+            aria-label="Close window"
+            class="size-3 rounded-full bg-red-500/85 transition-opacity hover:opacity-100"
+            onclick={() => void resolvedBridge.close()}
+          ></button>
+          <button
+            type="button"
+            aria-label="Minimise window"
+            class="size-3 rounded-full bg-amber-400/85 transition-opacity hover:opacity-100"
+            onclick={() => void resolvedBridge.minimise()}
+          ></button>
+          <button
+            type="button"
+            aria-label={maximised ? "Restore window" : "Maximise window"}
+            class="size-3 rounded-full bg-emerald-500/85 transition-opacity hover:opacity-100"
+            onclick={() => void resolvedBridge.toggleMaximise()}
+          ></button>
+        </div>
+      {/if}
+      {#if leading}
+        <div class="wails-no-drag flex items-center gap-1">
+          {@render leading()}
+        </div>
+      {/if}
+    </div>
 
-  <div class="flex min-w-0 flex-1 items-center justify-center truncate">
-    {#if center}
-      <div class="wails-no-drag flex max-w-full items-center gap-2 truncate">
-        {@render center()}
-      </div>
-    {/if}
-  </div>
+    <div class="flex min-w-0 flex-1 items-center justify-center truncate">
+      {#if center}
+        <div class="wails-no-drag flex max-w-full items-center gap-2 truncate">
+          {@render center()}
+        </div>
+      {/if}
+    </div>
 
-  <div class="flex min-w-0 items-center gap-1">
-    {#if trailing}
-      <div class="wails-no-drag flex items-center gap-1">
-        {@render trailing()}
-      </div>
-    {/if}
+    <div class="flex min-w-0 items-center gap-1">
+      {#if trailing}
+        <div class="wails-no-drag flex items-center gap-1">
+          {@render trailing()}
+        </div>
+      {/if}
 
-    {#if !isMac}
-      <div class="wails-no-drag ml-1 flex items-center">
-        <button
-          type="button"
-          aria-label="Minimise window"
-          class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          onclick={() => void resolvedBridge.minimise()}
-        >
-          <MinusIcon class="size-3.5" />
-        </button>
-        <button
-          type="button"
-          aria-label={maximised ? "Restore window" : "Maximise window"}
-          class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          onclick={() => void resolvedBridge.toggleMaximise()}
-        >
-          {#if maximised}
-            <CopyIcon class="size-3" />
-          {:else}
-            <SquareIcon class="size-3" />
-          {/if}
-        </button>
-        <button
-          type="button"
-          aria-label="Close window"
-          class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive hover:text-white"
-          onclick={() => void resolvedBridge.close()}
-        >
-          <XIcon class="size-3.5" />
-        </button>
-      </div>
-    {/if}
-  </div>
-</header>
+      {#if !isMac}
+        <div class="wails-no-drag ml-1 flex items-center">
+          <button
+            type="button"
+            aria-label="Minimise window"
+            class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            onclick={() => void resolvedBridge.minimise()}
+          >
+            <MinusIcon class="size-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label={maximised ? "Restore window" : "Maximise window"}
+            class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            onclick={() => void resolvedBridge.toggleMaximise()}
+          >
+            {#if maximised}
+              <CopyIcon class="size-3" />
+            {:else}
+              <SquareIcon class="size-3" />
+            {/if}
+          </button>
+          <button
+            type="button"
+            aria-label="Close window"
+            class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive hover:text-white"
+            onclick={() => void resolvedBridge.close()}
+          >
+            <XIcon class="size-3.5" />
+          </button>
+        </div>
+      {/if}
+    </div>
+  </header>
+</div>

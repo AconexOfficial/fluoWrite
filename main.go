@@ -19,7 +19,7 @@ var assets embed.FS
 // main configures and runs the Fluowrite desktop application window.
 func main() {
 	app := application.New(application.Options{
-		Name:        "Fluowrite",
+		Name:        "fluoWrite",
 		Description: "Local-first novel-writing desktop app",
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -31,7 +31,7 @@ func main() {
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",
-		Title:            "Fluowrite",
+		Title:            "fluoWrite",
 		Width:            1280,
 		Height:           720,
 		MinWidth:         640,

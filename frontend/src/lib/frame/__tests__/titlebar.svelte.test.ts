@@ -11,20 +11,27 @@ describe("createTitleBarController", () => {
     vi.useRealTimers();
   });
 
-  it("starts hidden when autoHide is true and reveals inside the top trigger zone", () => {
+  it("starts hidden when autoHide is true and reveals across the full top trigger zone", () => {
     const controller = createTitleBarController({
       isAutoHide: () => true,
     });
 
     expect(controller.revealed).toBe(false);
 
-    // Outside trigger zone stays hidden.
+    // Outside the 40px trigger zone stays hidden.
     controller.handlePointerMove(FRAME_DEFAULTS.titleBarTriggerZone + 10);
     expect(controller.revealed).toBe(false);
 
-    // Entering top trigger zone reveals immediately.
+    // Entering anywhere inside the full 40px trigger zone reveals immediately.
     controller.handlePointerMove(FRAME_DEFAULTS.titleBarTriggerZone);
     expect(controller.revealed).toBe(true);
+
+    // Moving below the bar retracts after the default 350ms grace delay.
+    controller.handlePointerMove(FRAME_DEFAULTS.titleBarHeight + 20);
+    vi.advanceTimersByTime(FRAME_DEFAULTS.titleBarHideDelayMs - 1);
+    expect(controller.revealed).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(controller.revealed).toBe(false);
 
     controller.destroy();
   });

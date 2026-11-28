@@ -58,11 +58,7 @@
     >
       <PanelLeftIcon class="size-3.5" />
     </button>
-    <span class="px-1 text-xs font-medium tracking-tight text-sidebar-foreground">Fluowrite</span>
-  {/snippet}
-
-  {#snippet titleBarCenter()}
-    <span class="truncate text-xs text-muted-foreground">Workspace</span>
+    <span class="px-1 text-xs font-medium tracking-tight text-sidebar-foreground">fluoWrite</span>
   {/snippet}
 
   {#snippet titleBarTrailing()}
@@ -114,27 +110,8 @@
     </span>
   {/snippet}
 
-  {#snippet leftSidebar()}
-    <div class="text-xs leading-relaxed text-muted-foreground">
-      Placeholder slot for the <span class="font-medium text-foreground">{activeRailLabel}</span>
-      panel.
-    </div>
-  {/snippet}
-
-  {#snippet mainHeader()}
-    <div class="flex items-center justify-between gap-2">
-      <span class="text-sm font-medium text-foreground">Main Stage</span>
-      <span class="text-xs text-muted-foreground">Ctrl+B / Ctrl+Shift+B</span>
-    </div>
-  {/snippet}
-
   <div class="flex h-full min-h-64 items-center justify-center p-6">
-    <div class="max-w-md space-y-2 text-center">
-      <h1 class="text-lg font-medium tracking-tight text-foreground">Fluowrite</h1>
-      <p class="text-sm text-muted-foreground">
-        Inset workspace canvas ready. Move the pointer to the top edge to reveal the titlebar.
-      </p>
-    </div>
+    <h1 class="text-lg font-medium tracking-tight text-foreground">fluoWrite</h1>
   </div>
 
   {#snippet rightSidebarHeader()}
@@ -143,19 +120,11 @@
     </span>
   {/snippet}
 
-  {#snippet rightSidebar()}
-    <div class="text-xs leading-relaxed text-muted-foreground">
-      Placeholder slot for the right inspector panel.
-    </div>
-  {/snippet}
-
   {#snippet statusLeading()}
     <span>{activeRailLabel}</span>
   {/snippet}
 
   {#snippet statusTrailing()}
     <span>Theme: {themeLabel}</span>
-    <span aria-hidden="true">·</span>
-    <span>Ready</span>
   {/snippet}
 </MainFrame>
