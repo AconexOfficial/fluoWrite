@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import TruncatedText from "$lib/components/TruncatedText.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import type { LibraryEntry } from "../../../bindings/fluowrite/backend/internal/project/models";
 
@@ -46,16 +47,20 @@
           <li>
             <button
               type="button"
-              class="grid w-full gap-0.5 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=true]:bg-accent"
+              class="grid w-full min-w-0 grid-cols-1 gap-0.5 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=true]:bg-accent"
               aria-current={entry.folder === activeFolder ? "true" : undefined}
               disabled={busy}
               onclick={() => {
                 select(entry.folder);
               }}
             >
-              <span class="break-all">{entry.title}</span>
+              <TruncatedText text={entry.title} />
               {#if entry.folder !== entry.title}
-                <span class="text-xs break-all text-muted-foreground">{entry.folder}</span>
+                <TruncatedText
+                  text={entry.folder}
+                  side="start"
+                  class="text-xs text-muted-foreground"
+                />
               {/if}
             </button>
           </li>
