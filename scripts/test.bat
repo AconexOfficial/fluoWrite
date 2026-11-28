@@ -1,17 +1,38 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 
+rem Usage: test.bat [--race ^| --no-race] [--pause ^| --no-pause]
+
 set "SHOULD_PAUSE=0"
+set "PAUSE_CHOICE=ask"
+set "RACE_CHOICE=ask"
+set "GO_RACE=0"
+set "SCRIPT_DIR=%~dp0"
+
+:parse_args
+if "%~1"=="" goto args_done
 if /i "%~1"=="--no-pause" (
-    set "SHOULD_PAUSE=0"
+    set "PAUSE_CHOICE=never"
 ) else if /i "%~1"=="--pause" (
+    set "PAUSE_CHOICE=always"
+) else if /i "%~1"=="--race" (
+    set "RACE_CHOICE=race"
+) else if /i "%~1"=="--no-race" (
+    set "RACE_CHOICE=standard"
+)
+shift
+goto parse_args
+
+:args_done
+if "!PAUSE_CHOICE!"=="always" (
     set "SHOULD_PAUSE=1"
-) else (
+) else if "!PAUSE_CHOICE!"=="ask" (
     echo(!CMDCMDLINE!| findstr /i /c:"/c \"\"" >nul 2>&1
     if not errorlevel 1 set "SHOULD_PAUSE=1"
 )
+if "!RACE_CHOICE!"=="race" set "GO_RACE=1"
 
-pushd "%~dp0.." >nul 2>&1
+pushd "%SCRIPT_DIR%.." >nul 2>&1
 if errorlevel 1 (
     echo Failed to switch to the fluoWrite repository root.
     if "!SHOULD_PAUSE!"=="1" (
@@ -66,14 +87,31 @@ if "!HAS_GO_PKGS!"=="0" (
     set "GO_STATUS=SKIPPED (no Go packages yet)"
     set "GO_EXIT=0"
 ) else (
-    go test -race -coverprofile=backend-coverage.out ./backend/...
-    set "GO_EXIT=!ERRORLEVEL!"
+    if "!RACE_CHOICE!"=="ask" if not "!PAUSE_CHOICE!"=="never" (
+        echo.
+        echo Backend test mode:
+        echo   [1] Standard ^(default^)
+        echo   [2] Race detector ^(Linux Docker^)
+        set "RACE_ANSWER="
+        set /p "RACE_ANSWER=Select 1 or 2 [1]: "
+        if "!RACE_ANSWER!"=="2" set "GO_RACE=1"
+        echo.
+    )
+    if "!GO_RACE!"=="1" (
+        call :run_race_tests
+        set "GO_EXIT=!ERRORLEVEL!"
+    ) else (
+        go test -coverprofile=backend-coverage.out ./backend/...
+        set "GO_EXIT=!ERRORLEVEL!"
+    )
     if "!GO_EXIT!"=="0" (
         set "GO_STATUS=PASS"
-    ) else (
+    ) else if "!GO_STATUS!"=="SKIPPED" (
         set "GO_STATUS=FAIL"
     )
-    if exist "backend-coverage.out" (
+    if "!GO_RACE!"=="1" (
+        set "GO_COV=n/a (race mode)"
+    ) else if exist "backend-coverage.out" (
         echo.
         echo Backend coverage by function:
         go tool cover -func=backend-coverage.out
@@ -123,3 +161,20 @@ if "!SHOULD_PAUSE!"=="1" (
     pause
 )
 exit /b !OVERALL_EXIT!
+
+:run_race_tests
+where docker >nul 2>&1
+if errorlevel 1 (
+    echo Docker CLI not found. Install Docker Desktop and try again.
+    set "GO_STATUS=FAIL (Docker CLI missing)"
+    exit /b 1
+)
+docker info >nul 2>&1
+if errorlevel 1 (
+    echo Docker Desktop is not running. Start Docker Desktop and try again.
+    set "GO_STATUS=FAIL (Docker not running)"
+    exit /b 1
+)
+echo Running backend tests with the race detector in Linux Docker...
+docker run --rm --mount "type=bind,source=%CD%,target=/source,readonly" --mount "type=volume,source=fluowrite-local-go-mod,target=/go/pkg/mod" --mount "type=volume,source=fluowrite-local-go-cache,target=/root/.cache/go-build" -w /source golang:1.26.11-trixie go test -race ./backend/...
+exit /b %ERRORLEVEL%
