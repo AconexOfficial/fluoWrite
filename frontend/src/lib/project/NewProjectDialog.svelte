@@ -3,6 +3,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import StatusMessage from "$lib/components/StatusMessage.svelte";
+  import { stripDisallowedFolderCharacters } from "$lib/shared/folder-name";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import type { ProjectNameSnapshot } from "../../../bindings/fluowrite/backend/services/models";
   import { projectNameKey, projectNameProblem } from "./project-name";
@@ -26,6 +27,7 @@
   } = $props();
 
   let title = $state("");
+  let composing = $state(false);
   const name = $derived(title.trim());
   const nameLabel = $derived(localization.t("project.title"));
   const statusID = $props.id();
@@ -34,13 +36,16 @@
     new Set(snapshot?.occupiedNames?.map((entry) => projectNameKey(entry, caseInsensitive))),
   );
   const status = $derived.by(() => {
-    if (!snapshot || !name) return undefined;
+    if (!snapshot || !name || composing) return undefined;
     const problem = projectNameProblem(name);
     if (problem === "tooLong") {
       return { category: "error", text: localization.t("project.nameTooLong") } as const;
     }
-    if (problem === "invalid") {
-      return { category: "error", text: localization.t("project.nameInvalid") } as const;
+    if (problem === "reserved") {
+      return { category: "warning", text: localization.t("project.nameReserved") } as const;
+    }
+    if (problem === "finalPeriod") {
+      return { category: "warning", text: localization.t("project.nameFinalPeriod") } as const;
     }
     const key = projectNameKey(name, caseInsensitive);
     if (lateConflicts.includes(key)) {
@@ -52,6 +57,20 @@
     return { category: "success", text: localization.t("project.nameAvailable") } as const;
   });
   const canCreate = $derived(!busy && status?.category === "success");
+
+  function updateTitle(input: HTMLInputElement): void {
+    const raw = input.value;
+    const filtered = stripDisallowedFolderCharacters(raw);
+    if (raw !== filtered) {
+      // Keep the caret in place when punctuation is removed mid-name.
+      const caret = stripDisallowedFolderCharacters(
+        raw.slice(0, input.selectionStart ?? raw.length),
+      ).length;
+      input.value = filtered;
+      input.setSelectionRange(caret, caret);
+    }
+    title = filtered;
+  }
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
@@ -74,12 +93,22 @@
         <Input
           aria-label={nameLabel}
           aria-describedby={statusID}
-          aria-invalid={status && status.category !== "success" ? true : undefined}
+          aria-invalid={status?.category === "error" ? true : undefined}
           placeholder={nameLabel}
           class="pr-9"
           required
           readonly={busy}
-          bind:value={title}
+          value={title}
+          oncompositionstart={() => {
+            composing = true;
+          }}
+          oncompositionend={(event: Event) => {
+            composing = false;
+            updateTitle(event.currentTarget as HTMLInputElement);
+          }}
+          oninput={(event: Event) => {
+            if (!composing) updateTitle(event.currentTarget as HTMLInputElement);
+          }}
         />
         {#if status}
           <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center">

@@ -7,12 +7,14 @@ describe("project name validation", () => {
     expect(projectNameKey("Harbor", false)).not.toBe(projectNameKey("harbor", false));
   });
 
-  it.each(["CON.txt", "CONOUT$", "LPT²", "A/B", "A\\B", "A\u0085B", "Harbor."])(
-    "rejects the invalid folder name %j",
-    (name) => {
-      expect(projectNameProblem(name)).toBe("invalid");
-    },
-  );
+  it.each(["CON.txt", "CONOUT$", "LPT²"])("recognizes the reserved folder name %j", (name) => {
+    expect(projectNameProblem(name)).toBe("reserved");
+  });
+
+  it("warns about a final period while allowing periods inside the name", () => {
+    expect(projectNameProblem("Harbor.")).toBe("finalPeriod");
+    expect(projectNameProblem("Vol. 2")).toBeUndefined();
+  });
 
   it("checks length in UTF-8 bytes", () => {
     expect(projectNameProblem("é".repeat(127) + "a")).toBeUndefined();

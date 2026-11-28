@@ -1,20 +1,20 @@
 const MAX_NAME_BYTES = 255;
 const encoder = new TextEncoder();
 const reservedName = /^(?:con|conin\$|conout\$|prn|aux|nul|(?:com|lpt)[1-9¹²³])$/i;
-const invalidCharacter = /[<>:"/\\|?*\p{Cc}]/u;
 
 /** Returns the key used to compare destinations in the cached directory listing. */
 export function projectNameKey(name: string, caseInsensitive: boolean): string {
   return caseInsensitive ? name.toLowerCase() : name;
 }
 
-/** Checks the portable folder-name rules before submission. Go revalidates on creation. */
-export function projectNameProblem(name: string): "tooLong" | "invalid" | undefined {
+/** Checks the remaining rules for a project name after input filtering and trimming. */
+export function projectNameProblem(
+  name: string,
+): "tooLong" | "reserved" | "finalPeriod" | undefined {
   if (encoder.encode(name).length > MAX_NAME_BYTES) return "tooLong";
   const base = (name.split(".", 1)[0] ?? "").replace(/ +$/, "");
-  if (invalidCharacter.test(name) || name.endsWith(".") || reservedName.test(base)) {
-    return "invalid";
-  }
+  if (reservedName.test(base)) return "reserved";
+  if (name.endsWith(".")) return "finalPeriod";
   return undefined;
 }
 

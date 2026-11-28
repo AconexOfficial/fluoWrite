@@ -49,6 +49,8 @@ func Create(ctx context.Context, parentFolder, title string, now time.Time) (*Pr
 	return current, nil
 }
 
+// validateTitle enforces the union of Windows, macOS, and Linux folder-name
+// restrictions so a project folder stays valid when moved between systems.
 func validateTitle(title string) error {
 	base, _, _ := strings.Cut(title, ".")
 	reservedNames := []string{
