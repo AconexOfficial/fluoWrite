@@ -30,6 +30,7 @@
     ReadChapter,
     SaveProject,
   } from "../bindings/fluowrite/backend/services/projectservice";
+  import type { ProjectNameSnapshot } from "../bindings/fluowrite/backend/services/models";
   import type {
     LibraryEntry,
     Manifest,
@@ -47,12 +48,14 @@
   } from "$lib/project/manuscript";
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
+  import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
 
   let project = $state<ProjectManifest | null>(null);
   let projectBusy = $state(false);
   let projectError = $state("");
   let projectDialog = $state<"new" | "open">();
-  let projectsDirectory = $state("");
+  let nameSnapshot = $state<ProjectNameSnapshot>();
+  let lateConflicts = $state<string[]>([]);
   let availableProjects = $state<LibraryEntry[]>();
   let activeFolder = $state<string>();
   let chapter = $state<ChapterDraft>();
@@ -100,10 +103,26 @@
 
   function showNewProject(): void {
     projectDialog = "new";
-    projectsDirectory = "";
+    nameSnapshot = undefined;
+    lateConflicts = [];
     void runProjectOperation(async () => {
-      projectsDirectory = (await GetProjectNameSnapshot()).directory;
+      nameSnapshot = await GetProjectNameSnapshot();
     });
+  }
+
+  function createLibraryProject(title: string): void {
+    void switchProject(
+      async () => {
+        try {
+          return await NewProject(title);
+        } catch (error) {
+          if (!nameSnapshot || !isProjectNameConflict(error)) throw error;
+          lateConflicts.push(projectNameKey(title, nameSnapshot.caseInsensitive));
+          return null;
+        }
+      },
+      (opened) => opened.title,
+    );
   }
 
   function showOpenProject(): void {
@@ -395,15 +414,12 @@
 {#if projectDialog === "new"}
   <NewProjectDialog
     open={decide === undefined}
-    directory={projectsDirectory}
+    snapshot={nameSnapshot}
+    {lateConflicts}
     busy={projectBusy}
     error={projectError}
     close={closeProjectDialog}
-    create={(title: string) =>
-      void switchProject(
-        () => NewProject(title),
-        (opened) => opened.title,
-      )}
+    create={createLibraryProject}
   />
 {:else if projectDialog === "open"}
   <OpenProjectDialog
