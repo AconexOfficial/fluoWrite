@@ -37,6 +37,10 @@ func Open(ctx context.Context, folder string) (*Project, error) {
 		return nil, fmt.Errorf("open project folder: %w", err)
 	}
 
+	return loadProject(ctx, root)
+}
+
+func loadProject(ctx context.Context, root *os.Root) (*Project, error) {
 	current, err := openProject(ctx, root)
 	if err != nil {
 		return nil, errors.Join(err, root.Close())
