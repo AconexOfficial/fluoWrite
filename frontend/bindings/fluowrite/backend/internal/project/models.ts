@@ -22,6 +22,14 @@ export interface ChapterEdit {
 }
 
 /**
+ * LibraryEntry identifies an immediate project folder and its manifest title.
+ */
+export interface LibraryEntry {
+    "folder": string;
+    "title": string;
+}
+
+/**
  * Manifest describes the project and the order of its manuscript blocks.
  */
 export interface Manifest {

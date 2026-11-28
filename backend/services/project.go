@@ -38,13 +38,27 @@ func AllowClose(service *ProjectService) bool {
 	return false
 }
 
-// OpenProject prompts for a project folder. Cancellation returns no manifest.
-func (service *ProjectService) OpenProject(ctx context.Context, title string) (*project.Manifest, error) {
-	folder, err := promptProjectFolder(title)
-	if err != nil || folder == "" {
-		return nil, err
+// ListProjects returns the projects available in the default library.
+func (*ProjectService) ListProjects(ctx context.Context) ([]project.LibraryEntry, error) {
+	directory, err := project.DefaultDirectory()
+	if err != nil {
+		return nil, fmt.Errorf("locate projects directory: %w", err)
 	}
-	opened, err := project.Open(ctx, folder)
+	entries, err := project.Discover(ctx, directory)
+	if err != nil {
+		return nil, fmt.Errorf("list projects: %w", err)
+	}
+
+	return entries, nil
+}
+
+// OpenProject opens one folder from the default library.
+func (service *ProjectService) OpenProject(ctx context.Context, folder string) (*project.Manifest, error) {
+	directory, err := project.DefaultDirectory()
+	if err != nil {
+		return nil, fmt.Errorf("locate projects directory: %w", err)
+	}
+	opened, err := project.OpenFromLibrary(ctx, directory, folder)
 	if err != nil {
 		return nil, fmt.Errorf("open selected project: %w", err)
 	}
@@ -139,22 +153,4 @@ func (service *ProjectService) activate(opened *project.Project) (*project.Manif
 	manifest := opened.Manifest()
 
 	return &manifest, nil
-}
-
-func promptProjectFolder(title string) (string, error) {
-	app := application.Get()
-	dialog := app.Dialog.OpenFile().SetTitle(title).CanChooseFiles(false).CanChooseDirectories(true)
-	if window, exists := app.Window.GetByName("main"); exists {
-		dialog.AttachToWindow(window)
-	}
-	folder, err := dialog.PromptForSingleSelection()
-	// Wails' Windows picker returns an internal cancellation sentinel.
-	if err != nil && err.Error() == "cancelled by user" {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("select project folder: %w", err)
-	}
-
-	return folder, nil
 }

@@ -4,6 +4,7 @@
 export type {
     Block,
     ChapterEdit,
+    LibraryEntry,
     Manifest,
     SaveChanges
 } from "./models.js";

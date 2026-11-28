@@ -29,6 +29,13 @@ export function GetProjectsDirectory(): $CancellablePromise<string> {
 }
 
 /**
+ * ListProjects returns the projects available in the default library.
+ */
+export function ListProjects(): $CancellablePromise<project$0.LibraryEntry[] | null> {
+    return $Call.ByID(3378493272);
+}
+
+/**
  * NewProject creates a new story inside the default library.
  */
 export function NewProject(title: string): $CancellablePromise<project$0.Manifest | null> {
@@ -36,10 +43,10 @@ export function NewProject(title: string): $CancellablePromise<project$0.Manifes
 }
 
 /**
- * OpenProject prompts for a project folder. Cancellation returns no manifest.
+ * OpenProject opens one folder from the default library.
  */
-export function OpenProject(title: string): $CancellablePromise<project$0.Manifest | null> {
-    return $Call.ByID(1717687615, title);
+export function OpenProject(folder: string): $CancellablePromise<project$0.Manifest | null> {
+    return $Call.ByID(1717687615, folder);
 }
 
 /**

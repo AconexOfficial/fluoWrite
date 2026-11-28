@@ -1,6 +1,8 @@
 {
   "project.menu": "Projekt",
   "project.open": "Projekt öffnen…",
+  "project.loading": "Projekte werden geladen…",
+  "project.empty": "Keine Projekte gefunden.",
   "project.new": "Neues Projekt…",
   "project.title": "Projektname",
   "project.create": "Erstellen",

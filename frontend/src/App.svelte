@@ -24,15 +24,20 @@
   import {
     ConfirmClose,
     GetProjectsDirectory,
+    ListProjects,
     NewProject,
     OpenProject,
     ReadChapter,
     SaveProject,
   } from "../bindings/fluowrite/backend/services/projectservice";
-  import type { Manifest } from "../bindings/fluowrite/backend/internal/project/models";
+  import type {
+    LibraryEntry,
+    Manifest,
+  } from "../bindings/fluowrite/backend/internal/project/models";
   import ManuscriptTree from "$lib/project/ManuscriptTree.svelte";
   import MarkdownEditor from "$lib/project/MarkdownEditor.svelte";
   import NewProjectDialog from "$lib/project/NewProjectDialog.svelte";
+  import OpenProjectDialog from "$lib/project/OpenProjectDialog.svelte";
   import UnsavedDialog from "$lib/project/UnsavedDialog.svelte";
   import {
     chapterName,
@@ -46,8 +51,10 @@
   let project = $state<ProjectManifest | null>(null);
   let projectBusy = $state(false);
   let projectError = $state("");
-  let newProjectOpen = $state(false);
+  let projectDialog = $state<"new" | "open">();
   let projectsDirectory = $state("");
+  let availableProjects = $state<LibraryEntry[]>();
+  let activeFolder = $state<string>();
   let chapter = $state<ChapterDraft>();
   const exportChanges = new SvelteMap<string, boolean>();
   let decide = $state<((decision: SaveDecision) => void) | undefined>();
@@ -75,7 +82,7 @@
 
   async function switchProject(
     pick: () => Promise<Manifest | null>,
-    activated?: () => void,
+    folder: (opened: Manifest) => string,
   ): Promise<void> {
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
@@ -84,22 +91,42 @@
       project = deserializeManifest(opened);
       chapter = undefined;
       resetPendingChanges();
-      activated?.();
+      activeFolder = folder(opened);
+      closeProjectDialog();
       const path = firstChapter(project.manuscript);
       if (path !== undefined) await loadChapter(path);
     });
   }
 
   function showNewProject(): void {
-    newProjectOpen = true;
+    projectDialog = "new";
     projectsDirectory = "";
     void runProjectOperation(async () => {
       projectsDirectory = await GetProjectsDirectory();
     });
   }
 
-  function closeNewProject(): void {
-    newProjectOpen = false;
+  function showOpenProject(): void {
+    projectDialog = "open";
+    availableProjects = undefined;
+    void runProjectOperation(async () => {
+      availableProjects = (await ListProjects()) ?? [];
+    });
+  }
+
+  function openLibraryProject(folder: string): void {
+    if (folder === activeFolder) {
+      closeProjectDialog();
+      return;
+    }
+    void switchProject(
+      () => OpenProject(folder),
+      () => folder,
+    );
+  }
+
+  function closeProjectDialog(): void {
+    projectDialog = undefined;
     projectError = "";
   }
 
@@ -142,8 +169,8 @@
 
   function requestClose(): void {
     if (projectBusy) return;
-    if (newProjectOpen) {
-      closeNewProject();
+    if (projectDialog) {
+      closeProjectDialog();
       return;
     }
     void runProjectOperation(async () => {
@@ -162,7 +189,7 @@
     )
       return;
     event.preventDefault();
-    if (!newProjectOpen) void runProjectOperation(persistProject);
+    if (!projectDialog) void runProjectOperation(persistProject);
   }
 
   async function runProjectOperation(operation: () => Promise<void>): Promise<void> {
@@ -231,7 +258,7 @@
     </button>
     <ProjectMenu
       busy={projectBusy}
-      openProject={() => void switchProject(() => OpenProject(localization.t("project.open")))}
+      openProject={showOpenProject}
       newProject={showNewProject}
       saveProject={() => void runProjectOperation(persistProject)}
       canSave={project !== null}
@@ -319,7 +346,7 @@
     {/if}
   {/snippet}
 
-  {#if projectError && !newProjectOpen}
+  {#if projectError && !projectDialog}
     <div role="alert" class="border-b p-3 text-sm text-destructive">
       {localization.t("project.failed")}: {projectError}
     </div>
@@ -329,7 +356,7 @@
       <MarkdownEditor
         text={chapter.text}
         label={chapterName(chapter.path)}
-        locked={projectBusy || newProjectOpen}
+        locked={projectBusy || projectDialog !== undefined}
         edit={(text: string) => {
           if (chapter) chapter.text = editDraft(chapter, text);
         }}
@@ -365,14 +392,28 @@
   {/snippet}
 </MainFrame>
 
-{#if newProjectOpen}
+{#if projectDialog === "new"}
   <NewProjectDialog
     open={decide === undefined}
     directory={projectsDirectory}
     busy={projectBusy}
     error={projectError}
-    close={closeNewProject}
-    create={(title: string) => void switchProject(() => NewProject(title), closeNewProject)}
+    close={closeProjectDialog}
+    create={(title: string) =>
+      void switchProject(
+        () => NewProject(title),
+        (opened) => opened.title,
+      )}
+  />
+{:else if projectDialog === "open"}
+  <OpenProjectDialog
+    open={decide === undefined}
+    projects={availableProjects}
+    {activeFolder}
+    busy={projectBusy}
+    error={projectError}
+    close={closeProjectDialog}
+    select={openLibraryProject}
   />
 {/if}
 <UnsavedDialog open={decide !== undefined} {choose} />
