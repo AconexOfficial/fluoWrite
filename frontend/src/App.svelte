@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { Events, Window } from "@wailsio/runtime";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import GlobeIcon from "@lucide/svelte/icons/globe";
   import MonitorIcon from "@lucide/svelte/icons/monitor";
@@ -20,47 +21,109 @@
   import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import {
+    ConfirmClose,
     NewProject,
     OpenProject,
     ReadChapter,
+    SaveProject,
   } from "../bindings/fluowrite/backend/services/projectservice";
   import type { Manifest } from "../bindings/fluowrite/backend/internal/project/models";
   import ManuscriptTree from "$lib/project/ManuscriptTree.svelte";
   import MarkdownEditor from "$lib/project/MarkdownEditor.svelte";
   import NewProjectDialog from "$lib/project/NewProjectDialog.svelte";
+  import UnsavedDialog from "$lib/project/UnsavedDialog.svelte";
   import {
     chapterName,
     deserializeManifest,
     firstChapter,
     type ProjectManifest,
   } from "$lib/project/manuscript";
+  import { chapterDraft, type ChapterDraft } from "$lib/project/draft";
+  import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
 
   let project = $state<ProjectManifest | null>(null);
   let projectBusy = $state(false);
   let projectError = $state("");
   let newProjectOpen = $state(false);
-  let chapter = $state<{ path: string; text: string }>();
+  let chapter = $state<ChapterDraft>();
+  let decide = $state<((decision: SaveDecision) => void) | undefined>();
+  let saveFailed = $state(false);
   let editorKey = $state(0);
+  const dirty = $derived(
+    (chapter !== undefined && chapter.original !== chapter.text) || saveFailed,
+  );
+
   async function loadChapter(path: string): Promise<void> {
-    chapter = { path, text: await ReadChapter(path) };
+    chapter = chapterDraft(path, await ReadChapter(path));
     editorKey++;
   }
 
   async function selectChapter(path: string): Promise<void> {
     if (path === chapter?.path) return;
     await runProjectOperation(async () => {
+      if (!(await allowTransition())) return;
       await loadChapter(path);
+      resetPendingChanges();
     });
   }
 
   async function switchProject(pick: () => Promise<Manifest | null>): Promise<void> {
     await runProjectOperation(async () => {
+      if (!(await allowTransition())) return;
       const opened = await pick();
       if (!opened) return;
       project = deserializeManifest(opened);
       chapter = undefined;
+      resetPendingChanges();
       const path = firstChapter(project.manuscript);
       if (path !== undefined) await loadChapter(path);
+    });
+  }
+
+  function resetPendingChanges(): void {
+    saveFailed = false;
+  }
+
+  async function persistProject(): Promise<void> {
+    if (!project || !dirty) return;
+    try {
+      const saved = await SaveProject({
+        ...(chapter
+          ? { chapter: { path: chapter.path, original: chapter.original, text: chapter.text } }
+          : {}),
+      });
+      project = deserializeManifest(saved);
+      if (chapter) chapter.original = chapter.text;
+      resetPendingChanges();
+    } catch (error) {
+      saveFailed = true;
+      throw error;
+    }
+  }
+
+  function allowTransition(): Promise<boolean> {
+    return confirmTransition(
+      dirty,
+      () => new Promise<SaveDecision>((resolve) => (decide = resolve)),
+      persistProject,
+    );
+  }
+
+  function choose(decision: SaveDecision): void {
+    const resolve = decide;
+    decide = undefined;
+    resolve?.(decision);
+  }
+
+  function requestClose(): void {
+    if (newProjectOpen) {
+      newProjectOpen = false;
+      return;
+    }
+    void runProjectOperation(async () => {
+      if (!(await allowTransition())) return;
+      await ConfirmClose();
+      await Window.Close();
     });
   }
 
@@ -106,6 +169,7 @@
   });
 
   onMount(() => theme.attach(document.documentElement));
+  onMount(() => Events.On("project:close-requested", requestClose));
 
   $effect(() => {
     theme.applyToElement(document.documentElement);
@@ -135,6 +199,14 @@
   {#snippet titleBarCenter()}
     {#if project}
       <span class="truncate">{project.title}</span>
+      {#if dirty}
+        <span
+          title={localization.t("project.unsaved")}
+          aria-label={localization.t("project.unsaved")}
+        >
+          ●
+        </span>
+      {/if}
     {/if}
   {/snippet}
 
@@ -243,3 +315,4 @@
   create={(title: string) =>
     void switchProject(() => NewProject(title, localization.t("project.chooseParent")))}
 />
+<UnsavedDialog open={decide !== undefined} {choose} />

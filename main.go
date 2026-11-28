@@ -7,6 +7,7 @@ import (
 	"log"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // Wails uses Go's `embed` package to embed the frontend files into the binary.
@@ -29,10 +30,11 @@ func main() {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
+		ShouldQuit: func() bool { return services.AllowClose(projectService) },
 	})
 	app.RegisterService(application.NewService(projectService))
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",
 		Title:            "fluoWrite",
 		Width:            1280,
@@ -42,6 +44,11 @@ func main() {
 		Frameless:        true,
 		BackgroundColour: application.NewRGB(23, 23, 23),
 		URL:              "/",
+	})
+	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		if !services.AllowClose(projectService) {
+			event.Cancel()
+		}
 	})
 
 	err := app.Run()
