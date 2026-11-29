@@ -22,8 +22,6 @@ func TestDeleteBlocksArchivesDraftAndPlacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var session project.CacheSession
-	checkCache(t, &session, book)
 	deleted, err := book.DeleteBlocks(t.Context(), project.BlockDeletion{
 		Addresses: [][]int{{1, 0}, {2}, {1}},
 		Changes: project.SaveChanges{
@@ -42,8 +40,7 @@ func TestDeleteBlocksArchivesDraftAndPlacement(t *testing.T) {
 	if !os.IsNotExist(err) {
 		t.Fatalf("original still exists: %v", err)
 	}
-	checkCache(t, &session, reopened)
-	trash := filepath.Join(folder, ".fluowrite-cache", "trash")
+	trash := filepath.Join(folder, ".cache", "trash")
 	entries, err := os.ReadDir(trash)
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("same-session reopen must preserve the trash entry: %v %v", entries, err)
@@ -51,20 +48,23 @@ func TestDeleteBlocksArchivesDraftAndPlacement(t *testing.T) {
 	expected := before[1].Children[0]
 	expected.Export = new(!*expected.Export)
 	assertTrashEntry(t, filepath.Join(trash, entries[0].Name()), expected)
-	assertNextSessionCleanup(t, trash, reopened)
+	assertProjectCacheCleanup(t, trash, reopened)
 }
 
-func assertNextSessionCleanup(t *testing.T, trash string, reopened *project.Project) {
+func assertProjectCacheCleanup(t *testing.T, trash string, reopened *project.Project) {
 	t.Helper()
 	pending := filepath.Join(trash, "pending-interrupted")
 	err := os.Mkdir(pending, 0o700)
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkCache(t, &project.CacheSession{}, reopened)
+	err = reopened.ClearCompletedCache()
+	if err != nil {
+		t.Fatal(err)
+	}
 	entries, err := os.ReadDir(trash)
 	if err != nil || len(entries) != 1 || entries[0].Name() != "pending-interrupted" {
-		t.Fatalf("new session must clear completed entries only: %v %v", entries, err)
+		t.Fatalf("project cleanup must clear completed entries only: %v %v", entries, err)
 	}
 }
 
@@ -112,14 +112,6 @@ func readTrashFile(t *testing.T, name string) []byte {
 		t.Fatal(err)
 	}
 	return data
-}
-
-func checkCache(t *testing.T, session *project.CacheSession, book *project.Project) {
-	t.Helper()
-	err := session.ClearOnFirstAccess(book)
-	if err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestDeleteBlocksKeepsLiveDataWhenArchiveFails(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const cacheDirectory = ".fluowrite-cache"
+const cacheDirectory = ".cache"
 
 type projectCache struct{ root *os.Root }
 
@@ -59,9 +59,9 @@ func (cache projectCache) checkDirectory(name string) error {
 	return nil
 }
 
-func (cache projectCache) clearCompleted(bucket string) error {
-	directory := filepath.Join(cacheDirectory, bucket)
-	for _, name := range []string{cacheDirectory, directory} {
+func (cache projectCache) clearCompleted(base, bucket string) error {
+	directory := filepath.Join(base, bucket)
+	for _, name := range []string{base, directory} {
 		err := cache.checkDirectory(name)
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
@@ -116,9 +116,9 @@ func isCompletedEntry(entry fs.DirEntry) bool {
 		strings.Trim(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") == ""
 }
 
-func (project *Project) checkCachePaths() error {
+func (project *Project) checkCachePaths(directory string) error {
 	for name := range project.chapters {
-		if strings.HasPrefix(strings.ToLower(name), cacheDirectory+"/") {
+		if strings.HasPrefix(strings.ToLower(name), directory+"/") {
 			return fmt.Errorf("%w: manuscript path %q overlaps the project cache", errInvalidProjectFile, name)
 		}
 	}
@@ -126,33 +126,18 @@ func (project *Project) checkCachePaths() error {
 	return nil
 }
 
-// CacheSession tracks which projects have had completed cache entries cleared this app launch.
-// The caller serializes accesses to a session.
-type CacheSession struct{ checked []fs.FileInfo }
-
-// ClearOnFirstAccess clears completed entries once for the opened project.
-func (session *CacheSession) ClearOnFirstAccess(project *Project) error {
+// ClearCompletedCache removes this project's completed entries and preserves interrupted ones.
+func (project *Project) ClearCompletedCache() error {
 	project.mutex.Lock()
 	defer project.mutex.Unlock()
 
-	info, err := project.root.Stat(".")
-	if err != nil {
-		return fmt.Errorf("identify project directory: %w", err)
-	}
-	for _, previous := range session.checked {
-		if os.SameFile(info, previous) {
-			return nil
+	var err error
+	cache := projectCache{root: project.root}
+	// Sweep completed entries created by the previous build as well.
+	for _, base := range []string{cacheDirectory, ".fluowrite-cache"} {
+		if project.checkCachePaths(base) == nil {
+			err = errors.Join(err, cache.clearCompleted(base, trashBucket))
 		}
 	}
-	err = project.checkCachePaths()
-	if err != nil {
-		return nil // A legacy project can use this directory for live manuscript files.
-	}
-	err = (projectCache{root: project.root}).clearCompleted(trashBucket)
-	if err != nil {
-		return err
-	}
-	session.checked = append(session.checked, info)
-
-	return nil
+	return err
 }

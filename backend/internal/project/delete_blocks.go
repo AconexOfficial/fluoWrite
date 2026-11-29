@@ -51,7 +51,7 @@ func (project *Project) DeleteBlocks(
 	if len(request.Addresses) == 0 || len(request.Addresses) > maxBlocks {
 		return BlockDeletionResult{}, fmt.Errorf("%w: invalid deletion selection size", errInvalidManifest)
 	}
-	err := project.checkCachePaths()
+	err := project.checkCachePaths(cacheDirectory)
 	if err != nil {
 		return BlockDeletionResult{}, err
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fluowrite/backend/internal/project"
 	"fmt"
+	"log"
 	"os"
 	"runtime"
 	"sync"
@@ -35,7 +36,6 @@ type projectNameConflictError struct {
 type ProjectService struct {
 	mutex         sync.Mutex
 	active        *project.Project
-	cacheSession  project.CacheSession
 	closeApproved atomic.Bool
 }
 
@@ -260,10 +260,6 @@ func (service *ProjectService) activate(opened *project.Project) (*project.Manif
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 
-	err := service.cacheSession.ClearOnFirstAccess(opened)
-	if err != nil {
-		return nil, fmt.Errorf("clear project cache: %w", errors.Join(err, opened.Close()))
-	}
 	if service.active != nil {
 		err := service.active.Close()
 		if err != nil {
@@ -271,6 +267,10 @@ func (service *ProjectService) activate(opened *project.Project) (*project.Manif
 		}
 	}
 	service.active = opened
+	err := opened.ClearCompletedCache()
+	if err != nil {
+		log.Printf("clear cache for opened project: %v", err)
+	}
 	manifest := opened.Manifest()
 
 	return &manifest, nil
