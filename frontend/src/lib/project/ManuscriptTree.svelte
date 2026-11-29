@@ -26,6 +26,7 @@
     openText,
     moveBlock,
     explainBlockedMove,
+    deleteSelection,
     selectMany,
     exportChanges,
     setExport,
@@ -41,6 +42,7 @@
     openText: (path: string) => void;
     moveBlock: (move: ManuscriptMove, reveal: boolean, sources: number[][]) => void;
     explainBlockedMove: () => void;
+    deleteSelection: () => void;
     selectMany: (addresses: number[][]) => void;
     exportChanges: ReadonlyMap<string, boolean>;
     setExport: (path: string, original: boolean, include: boolean) => void;
@@ -302,13 +304,16 @@
   }
 
   export function revealMove(
-    remapAddress: (address: number[]) => number[],
+    remapAddress: (address: number[]) => number[] | undefined,
     reveal: number[] | undefined,
   ): void {
-    const remap = (key: string): string => remapAddress(key.split(".").map(Number)).join(".");
+    const remap = (key: string): string | undefined =>
+      remapAddress(key.split(".").map(Number))?.join(".");
     const keys = Array.from(collapsed, remap);
     collapsed.clear();
-    for (const key of keys) collapsed.add(key);
+    for (const key of keys) {
+      if (key !== undefined) collapsed.add(key);
+    }
     if (rangeAnchor !== undefined) rangeAnchor = remap(rangeAnchor);
     if (lastHighlighted !== undefined) lastHighlighted = remap(lastHighlighted);
     if (highlighted !== undefined) highlighted = remap(highlighted);
@@ -334,6 +339,17 @@
       return;
     }
     if (event.altKey) return;
+    if (event.key === "Delete" && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      if (selected.length === 0 || event.repeat) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("input, textarea, [contenteditable]")
+      )
+        return;
+      event.preventDefault();
+      deleteSelection();
+      return;
+    }
     const index = navigationIndex();
     const current = visible[index];
     if (event.key === " " || event.key === "Enter") {

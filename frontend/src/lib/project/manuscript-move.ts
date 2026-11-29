@@ -34,6 +34,26 @@ function startsWith(address: readonly number[], prefix: readonly number[]): bool
   return prefix.every((index, depth) => address[depth] === index);
 }
 
+/** Maps an outline address through deletions, or returns undefined if it was deleted. */
+export function remapDeletedAddress(
+  address: readonly number[],
+  deleted: readonly (readonly number[])[],
+): number[] | undefined {
+  if (deleted.some((source) => startsWith(address, source))) return undefined;
+  return address.map((index, depth) => {
+    const parent = address.slice(0, depth);
+    return (
+      index -
+      deleted.filter(
+        (source) =>
+          source.length === depth + 1 &&
+          startsWith(source, parent) &&
+          (source[depth] ?? index) < index,
+      ).length
+    );
+  });
+}
+
 /** Returns the dragged roots in sibling order, or undefined for a mixed-parent drag. */
 export function dragMoveSources(dragged: number[], selected: number[][]): number[][] | undefined {
   const keys = new Set(selected.map((address) => address.join(".")));

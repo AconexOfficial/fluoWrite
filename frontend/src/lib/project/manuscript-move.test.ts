@@ -3,11 +3,20 @@ import {
   dragMoveSources,
   keyboardMove,
   remapBatchMovedAddress,
+  remapDeletedAddress,
   remapMovedAddress,
 } from "./manuscript-move";
 import type { ManuscriptBlock } from "./manuscript";
 
 describe("manuscript moves", () => {
+  it("remaps surviving rows after deleting across levels and drops removed descendants", () => {
+    const deleted = [[0], [0, 0], [2, 1]];
+    expect(remapDeletedAddress([0, 0], deleted)).toBeUndefined();
+    expect(remapDeletedAddress([2, 1, 0], deleted)).toBeUndefined();
+    expect(remapDeletedAddress([2, 2, 0], deleted)).toEqual([1, 1, 0]);
+    expect(remapDeletedAddress([3, 2], deleted)).toEqual([2, 2]);
+  });
+
   it("uses sibling destinations for reordering and hierarchy changes", () => {
     const text: ManuscriptBlock = { type: "markdown", path: "content/Text.md", export: true };
     const blocks: ManuscriptBlock[] = [{ type: "group", title: "Group", children: [text] }, text];

@@ -4,6 +4,7 @@
   import { Events, Window } from "@wailsio/runtime";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import GlobeIcon from "@lucide/svelte/icons/globe";
+  import MinusIcon from "@lucide/svelte/icons/minus";
   import MonitorIcon from "@lucide/svelte/icons/monitor";
   import MoonIcon from "@lucide/svelte/icons/moon";
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
@@ -25,6 +26,7 @@
   import {
     AddManuscriptBlock,
     ConfirmClose,
+    DeleteManuscriptBlocks,
     GetProjectNameSnapshot,
     GroupManuscriptBlocks,
     ListProjects,
@@ -42,6 +44,7 @@
   } from "../bindings/fluowrite/backend/internal/project/models";
   import ManuscriptTree from "$lib/project/ManuscriptTree.svelte";
   import ManuscriptAddMenu from "$lib/project/ManuscriptAddMenu.svelte";
+  import ManuscriptDeleteDialog from "$lib/project/ManuscriptDeleteDialog.svelte";
   import MarkdownEditor from "$lib/project/MarkdownEditor.svelte";
   import NewProjectDialog from "$lib/project/NewProjectDialog.svelte";
   import OpenProjectDialog from "$lib/project/OpenProjectDialog.svelte";
@@ -59,7 +62,11 @@
     type ManuscriptBlock,
     type ProjectManifest,
   } from "$lib/project/manuscript";
-  import { remapBatchMovedAddress, type ManuscriptMove } from "$lib/project/manuscript-move";
+  import {
+    remapBatchMovedAddress,
+    remapDeletedAddress,
+    type ManuscriptMove,
+  } from "$lib/project/manuscript-move";
   import type { StatusCategory } from "$lib/components/status-category";
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
@@ -79,12 +86,20 @@
   const multipleSelected = $derived(selectedBlocks.length > 1);
   const grouping = $derived(groupSpan(selectedBlocks));
   let groupDraft = $state<GroupDraft>();
+  let deletePrompt = $state<{
+    count: number;
+    includesOpenText: boolean;
+    resolve: (confirmed: boolean) => void;
+  }>();
   let appNotice = $state<{ show: (category: StatusCategory, text: string) => void }>();
   let tree = $state<{
     expandParent: (address: readonly number[]) => void;
     revealInsertion: (address: readonly number[]) => void;
     revealGrouping: (span: GroupSpan) => void;
-    revealMove: (remap: (address: number[]) => number[], reveal: number[] | undefined) => void;
+    revealMove: (
+      remap: (address: number[]) => number[] | undefined,
+      reveal: number[] | undefined,
+    ) => void;
   }>();
   const exportChanges = new SvelteMap<string, boolean>();
   const exportTargets = $derived.by(() => {
@@ -211,6 +226,47 @@
       selectedBlocks = selectedBlocks.map(remap);
       tree?.revealMove(remap, reveal ? destinations[0] : undefined);
     });
+  }
+
+  async function deleteSelection(): Promise<void> {
+    if (!project || projectDialog || groupDraft || selectedBlocks.length === 0) return;
+    await runProjectOperation(async () => {
+      const addresses = $state.snapshot(selectedBlocks);
+      const paths = Array.from(exportTargets.keys());
+      const current = chapter && exportTargets.has(chapter.path) ? chapter : undefined;
+      const confirmed = await new Promise<boolean>((resolve) => {
+        deletePrompt = { count: paths.length, includesOpenText: current !== undefined, resolve };
+      });
+      if (!confirmed) return;
+      const deleted = await DeleteManuscriptBlocks({
+        addresses,
+        changes: {
+          ...(current
+            ? { chapter: { path: current.path, original: current.original, text: current.text } }
+            : {}),
+          export: Object.fromEntries(
+            exportChanges.entries().filter(([path]) => paths.includes(path)),
+          ),
+        },
+      });
+      project = deserializeManifest(deleted.manifest);
+      tree?.revealMove((address) => remapDeletedAddress(address, addresses), undefined);
+      selectedBlocks = [];
+      for (const path of paths) exportChanges.delete(path);
+      if (current) {
+        chapter = undefined;
+        saveFailed = false;
+      }
+      if (deleted.warning) {
+        projectError = localization.t("manuscript.deleteCleanupFailed", { error: deleted.warning });
+      }
+    });
+  }
+
+  function confirmDeletion(confirmed: boolean): void {
+    const resolve = deletePrompt?.resolve;
+    deletePrompt = undefined;
+    resolve?.(confirmed);
   }
 
   async function switchProject(
@@ -500,6 +556,18 @@
         {startGroup}
         {startGrouping}
       />
+      {#if selectedBlocks.length > 0}
+        <button
+          type="button"
+          class="ml-1 flex size-6 shrink-0 items-center justify-center rounded-md border border-sidebar-border hover:bg-sidebar-accent disabled:opacity-50"
+          title={localization.t("manuscript.deleteSelection")}
+          aria-label={localization.t("manuscript.deleteSelection")}
+          disabled={projectBusy || groupDraft !== undefined}
+          onclick={() => void deleteSelection()}
+        >
+          <MinusIcon class="size-4" />
+        </button>
+      {/if}
       <input
         type="checkbox"
         class="mx-2 shrink-0"
@@ -536,6 +604,7 @@
           explainBlockedMove={() => {
             appNotice?.show("warning", localization.t("manuscript.mixedMove"));
           }}
+          deleteSelection={() => void deleteSelection()}
           selectMany={(addresses: number[][]) => {
             selectedBlocks = addresses;
           }}
@@ -591,6 +660,14 @@
     </Tooltip.Root>
   {/snippet}
 </MainFrame>
+
+{#if deletePrompt}
+  <ManuscriptDeleteDialog
+    count={deletePrompt.count}
+    includesOpenText={deletePrompt.includesOpenText}
+    choose={confirmDeletion}
+  />
+{/if}
 
 {#if projectDialog === "new"}
   <NewProjectDialog
