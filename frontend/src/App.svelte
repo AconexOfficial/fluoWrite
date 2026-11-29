@@ -27,6 +27,7 @@
     GetProjectNameSnapshot,
     GroupManuscriptBlocks,
     ListProjects,
+    MoveManuscriptBlock,
     NewProject,
     OpenProject,
     ReadChapter,
@@ -57,6 +58,7 @@
     type ManuscriptBlock,
     type ProjectManifest,
   } from "$lib/project/manuscript";
+  import { remapMovedAddress, type ManuscriptMove } from "$lib/project/manuscript-move";
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
   import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
@@ -79,6 +81,7 @@
     expandParent: (address: readonly number[]) => void;
     revealInsertion: (address: readonly number[]) => void;
     revealGrouping: (span: GroupSpan) => void;
+    revealMove: (source: number[], destination: number[], reveal: boolean) => void;
   }>();
   const exportChanges = new SvelteMap<string, boolean>();
   const exportTargets = $derived.by(() => {
@@ -182,6 +185,20 @@
         editorKey++;
         resetPendingChanges();
       }
+    });
+  }
+
+  async function moveBlock(move: ManuscriptMove, reveal: boolean): Promise<void> {
+    if (!project || groupDraft) return;
+    await runProjectOperation(async () => {
+      const moved = await MoveManuscriptBlock(move);
+      const destination = moved.address;
+      if (!destination?.length) throw new Error("Missing moved manuscript block address");
+      project = deserializeManifest(moved.manifest);
+      selectedBlocks = selectedBlocks.map((address) =>
+        remapMovedAddress(address, move.source, destination),
+      );
+      tree?.revealMove(move.source, destination, reveal);
     });
   }
 
@@ -502,6 +519,7 @@
             groupDraft = undefined;
           }}
           openText={(path: string) => void openText(path)}
+          moveBlock={(move: ManuscriptMove, reveal: boolean) => void moveBlock(move, reveal)}
           selectMany={(addresses: number[][]) => {
             selectedBlocks = addresses;
           }}

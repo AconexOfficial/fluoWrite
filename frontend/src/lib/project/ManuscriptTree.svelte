@@ -10,6 +10,7 @@
     type ManuscriptBlock,
   } from "./manuscript";
   import { localization } from "$lib/shared/i18n/localization.svelte";
+  import { keyboardMove, remapMovedAddress, type ManuscriptMove } from "./manuscript-move";
 
   let {
     blocks,
@@ -21,6 +22,7 @@
     submitGroup,
     cancelGroup,
     openText,
+    moveBlock,
     selectMany,
     exportChanges,
     setExport,
@@ -34,6 +36,7 @@
     submitGroup: () => void;
     cancelGroup: () => void;
     openText: (path: string) => void;
+    moveBlock: (move: ManuscriptMove, reveal: boolean) => void;
     selectMany: (addresses: number[][]) => void;
     exportChanges: ReadonlyMap<string, boolean>;
     setExport: (path: string, original: boolean, include: boolean) => void;
@@ -193,6 +196,21 @@
     });
   }
 
+  export function revealMove(source: number[], destination: number[], reveal: boolean): void {
+    const remap = (key: string): string =>
+      remapMovedAddress(key.split(".").map(Number), source, destination).join(".");
+    const keys = Array.from(collapsed, remap);
+    collapsed.clear();
+    for (const key of keys) collapsed.add(key);
+    if (rangeAnchor !== undefined) rangeAnchor = remap(rangeAnchor);
+    if (lastHighlighted !== undefined) lastHighlighted = remap(lastHighlighted);
+    if (highlighted !== undefined) highlighted = remap(highlighted);
+    if (reveal) {
+      expandParent(destination);
+      if (outlineRoot?.contains(document.activeElement)) showRow(destination);
+    }
+  }
+
   function toggleGroup(key: string, expanded: boolean): void {
     if (!expanded) {
       collapsed.delete(key);
@@ -225,7 +243,18 @@
       }
       return;
     }
-    if (event.ctrlKey || event.metaKey || !event.key.startsWith("Arrow")) return;
+    if (!event.key.startsWith("Arrow")) return;
+    if (event.ctrlKey || event.metaKey) {
+      if (event.shiftKey) return;
+      event.preventDefault();
+      if (!current || event.repeat) return;
+      const move = keyboardMove(blocks, current, event.key);
+      if (move) {
+        outlineRoot.focus({ preventScroll: true });
+        moveBlock(move, true);
+      }
+      return;
+    }
     let next = current;
     switch (event.key) {
       case "ArrowUp":
@@ -249,8 +278,12 @@
     }
     event.preventDefault();
     if (!next) return;
-    const key = next.join(".");
     outlineRoot.focus({ preventScroll: true });
+    showRow(next);
+  }
+
+  function showRow(address: number[]): void {
+    const key = address.join(".");
     highlight(key);
     void tick().then(() => {
       outlineRoot
