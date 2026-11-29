@@ -54,7 +54,7 @@ func (project *Project) addBlockWithWriter(
 	}
 	*siblings = slices.Insert(*siblings, address[len(address)-1], block)
 	next.LastSaved = now.UTC()
-	err = project.saveAddition(ctx, next, writeManifest)
+	err = project.saveOutline(ctx, next, writeManifest)
 	if err != nil {
 		if block.Path != "" {
 			err = errors.Join(err, project.root.Remove(filepath.FromSlash(block.Path)))
@@ -161,7 +161,7 @@ func (project *Project) ensureContentDirectory() error {
 	return nil
 }
 
-func (project *Project) saveAddition(ctx context.Context, next Manifest, writeManifest replaceFile) error {
+func (project *Project) saveOutline(ctx context.Context, next Manifest, writeManifest replaceFile) error {
 	data, err := EncodeManifest(next)
 	if err != nil {
 		return err

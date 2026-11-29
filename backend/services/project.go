@@ -183,6 +183,24 @@ func (service *ProjectService) AddManuscriptBlock(
 	return added, nil
 }
 
+// GroupManuscriptBlocks wraps the selected blocks in the active project's outline.
+func (service *ProjectService) GroupManuscriptBlocks(
+	ctx context.Context, request project.BlockGrouping,
+) (project.BlockAddition, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.BlockAddition{}, errNoProject
+	}
+	grouped, err := service.active.GroupBlocks(ctx, request, time.Now())
+	if err != nil {
+		return project.BlockAddition{}, fmt.Errorf("group manuscript blocks: %w", err)
+	}
+
+	return grouped, nil
+}
+
 func (service *ProjectService) activate(opened *project.Project) (*project.Manifest, error) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()

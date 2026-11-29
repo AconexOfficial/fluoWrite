@@ -31,6 +31,14 @@ export interface BlockCreation {
 }
 
 /**
+ * BlockGrouping requests a named wrapper around the selected manuscript addresses.
+ */
+export interface BlockGrouping {
+    "title": string;
+    "addresses": (number[] | null)[] | null;
+}
+
+/**
  * ChapterEdit is a proposed replacement for the chapter text returned by ReadMarkdown.
  */
 export interface ChapterEdit {

@@ -40,6 +40,13 @@ export function GetProjectNameSnapshot(): $CancellablePromise<$models.ProjectNam
 }
 
 /**
+ * GroupManuscriptBlocks wraps the selected blocks in the active project's outline.
+ */
+export function GroupManuscriptBlocks(request: project$0.BlockGrouping): $CancellablePromise<project$0.BlockAddition> {
+    return $Call.ByID(3132202823, request);
+}
+
+/**
  * ListProjects returns the projects available in the default library.
  */
 export function ListProjects(): $CancellablePromise<project$0.LibraryEntry[] | null> {
