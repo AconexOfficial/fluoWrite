@@ -40,10 +40,20 @@ export function subscribeWindowMaximised(
   bridge: Pick<WindowControlsBridge, "isMaximised">,
 ): () => void {
   let active = true;
+  let request = 0;
 
   const sync = (): void => {
+    const currentRequest = ++request;
     void bridge.isMaximised().then((maximised) => {
-      if (active) {
+      if (active && currentRequest === request) {
+        if (System.IsWindows()) {
+          // The public SetResizable also removes the native frame style needed
+          // for drag-to-restore. Disable only the webview's edge handling.
+          const host = window as Window & {
+            _wails?: { setResizable?: (resizable: boolean) => void };
+          };
+          host._wails?.setResizable?.(!maximised);
+        }
         onChange(maximised);
       }
     });

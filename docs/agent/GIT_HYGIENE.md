@@ -43,6 +43,8 @@ This document defines mandatory Git rules for all contributors and agentic LLMs 
 4. **Deliver Through a Pull Request:**
    - Push `issue/FW-<N>` to its matching branch on `origin` as needed. Get user approval before opening a PR against `main`. Use a draft while implementation or manual acceptance is pending.
    - Title the PR `[FW-<N>] <Summary>` (e.g., `[FW-8] Add manuscript outline controls`). Use the [PR template](../../.github/pull_request_template.md) to summarize the change, link the issue, and record automated and manual verification separately. Use `Closes #N` only if merging completes the issue.
+   - When you open the PR, move the linked issue to **In review** in the **fluoWrite** project.
+   - On Windows, pass issue and PR descriptions to `gh` with `--body-file <path>` using a UTF-8 file. Avoid piping text between PowerShell and `gh`: mismatched console encodings can corrupt non-ASCII characters. Verify the saved description on GitHub.
    - Add a **Review notes** section only when there's a specific decision or behavior the reviewer should check.
    - Run the full Go and frontend verification and test suites. Resolve conflicts and rerun affected checks if the branch changes. Rebase only with explicit user permission.
    - Once required checks and acceptance pass, merge on GitHub with explicit user approval. Use **Create a merge commit** to preserve the issue's atomic commits. The `main` ruleset requires PRs and blocks force pushes and deletion.
