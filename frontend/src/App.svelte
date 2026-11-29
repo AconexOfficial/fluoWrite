@@ -25,6 +25,7 @@
     AddManuscriptBlock,
     ConfirmClose,
     GetProjectNameSnapshot,
+    GroupManuscriptBlocks,
     ListProjects,
     NewProject,
     OpenProject,
@@ -48,7 +49,10 @@
     chapterName,
     deserializeManifest,
     firstChapter,
+    groupSpan,
     nextBlockAddress,
+    type GroupDraft,
+    type GroupSpan,
     type ManuscriptBlock,
     type ProjectManifest,
   } from "$lib/project/manuscript";
@@ -67,10 +71,12 @@
   let chapter = $state<ChapterDraft>();
   let selectedBlocks = $state<number[][]>([]);
   const insertionAnchor = $derived(selectedBlocks.length === 1 ? selectedBlocks[0] : undefined);
-  let groupDraft = $state<{ address: number[]; title: string }>();
+  const grouping = $derived(groupSpan(selectedBlocks));
+  let groupDraft = $state<GroupDraft>();
   let tree = $state<{
     expandParent: (address: readonly number[]) => void;
     revealInsertion: (address: readonly number[]) => void;
+    revealGrouping: (span: GroupSpan) => void;
   }>();
   const exportChanges = new SvelteMap<string, boolean>();
   const exportTargets = $derived.by(() => {
@@ -122,6 +128,31 @@
     if (!project || projectBusy || groupDraft) return;
     groupDraft = { address: nextBlockAddress(project.manuscript, insertionAnchor), title: "" };
     tree?.expandParent(groupDraft.address);
+  }
+
+  function startGrouping(): void {
+    if (!project || projectBusy || groupDraft || !grouping) return;
+    groupDraft = { address: grouping.address, title: "", span: grouping };
+    tree?.expandParent(grouping.address);
+  }
+
+  async function submitGroup(): Promise<void> {
+    const span = groupDraft?.span;
+    if (!span) {
+      await addBlock("group");
+      return;
+    }
+    const title = groupDraft?.title.trim();
+    if (!title) return;
+    const addresses = $state.snapshot(selectedBlocks);
+    await runProjectOperation(async () => {
+      const grouped = await GroupManuscriptBlocks({ title, addresses });
+      if (!grouped.address?.length) throw new Error("Missing manuscript Group address");
+      project = deserializeManifest(grouped.manifest);
+      tree?.revealGrouping({ address: grouped.address, count: span.count });
+      selectedBlocks = [grouped.address];
+      groupDraft = undefined;
+    });
   }
 
   async function addBlock(type: "group" | "markdown"): Promise<void> {
@@ -429,8 +460,11 @@
       <ManuscriptAddMenu
         disabled={projectBusy || groupDraft !== undefined}
         addAtRoot={selectedBlocks.length > 1}
+        hasSelection={selectedBlocks.length > 0}
+        canGroup={grouping !== undefined}
         addText={() => void addBlock("markdown")}
         {startGroup}
+        {startGrouping}
       />
       <input
         type="checkbox"
@@ -458,7 +492,7 @@
           editGroup={(title: string) => {
             if (groupDraft) groupDraft.title = title;
           }}
-          submitGroup={() => void addBlock("group")}
+          submitGroup={() => void submitGroup()}
           cancelGroup={() => {
             groupDraft = undefined;
           }}

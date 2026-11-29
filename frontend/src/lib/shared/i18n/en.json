@@ -27,6 +27,8 @@
   "manuscript.newRootGroup": "New Group at manuscript root",
   "manuscript.bulkExport": "Toggle selection for export",
   "manuscript.groupName": "Group name",
+  "manuscript.groupSelection": "Group Selection",
+  "manuscript.invalidGroupSelection": "Select adjacent blocks under the same parent.",
   "manuscript.toggleGroup": "Toggle {{group}}",
   "common.close": "Close",
   "command.title": "Command Palette",

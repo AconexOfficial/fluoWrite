@@ -1,7 +1,7 @@
 <script lang="ts">
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { SvelteSet } from "svelte/reactivity";
-  import { chapterName, type ManuscriptBlock } from "./manuscript";
+  import { chapterName, type GroupDraft, type GroupSpan, type ManuscriptBlock } from "./manuscript";
   import { localization } from "$lib/shared/i18n/localization.svelte";
 
   let {
@@ -22,7 +22,7 @@
     selected: number[][];
     activePath: string | undefined;
     busy: boolean;
-    groupDraft: { address: number[]; title: string } | undefined;
+    groupDraft: GroupDraft | undefined;
     editGroup: (title: string) => void;
     submitGroup: () => void;
     cancelGroup: () => void;
@@ -125,6 +125,28 @@
     expandParent(address);
   }
 
+  export function revealGrouping({ address, count }: GroupSpan): void {
+    rangeAnchor = undefined;
+    const parent = address.slice(0, -1);
+    const start = address.at(-1) ?? 0;
+    const shifted: string[] = [];
+    for (const key of collapsed) {
+      const current = key.split(".").map(Number);
+      const index = current[parent.length];
+      if (index === undefined || index < start) continue;
+      if (!parent.every((part, depth) => current[depth] === part)) continue;
+      collapsed.delete(key);
+      if (index < start + count) {
+        shifted.push([...address, index - start, ...current.slice(address.length)].join("."));
+      } else {
+        current[parent.length] = index - count + 1;
+        shifted.push(current.join("."));
+      }
+    }
+    for (const key of shifted) collapsed.add(key);
+    expandParent(address);
+  }
+
   function focusGroupInput(input: HTMLInputElement): void {
     requestAnimationFrame(() => {
       if (input.isConnected) input.focus();
@@ -167,138 +189,157 @@
 
 {#snippet groupInput()}
   {#if groupDraft}
-    <li>
-      <input
-        type="text"
-        aria-label={localization.t("manuscript.groupName")}
-        class="w-full min-w-0 rounded bg-background px-2 py-1 text-sm ring-1 ring-ring ring-inset"
-        readonly={busy}
-        value={groupDraft.title}
-        use:focusGroupInput
-        oninput={(event) => {
-          editGroup(event.currentTarget.value);
-        }}
-        onkeydown={(event) => {
-          if (busy || event.isComposing) return;
-          if (event.key === "Escape") {
-            event.preventDefault();
-            cancelGroup();
-          }
-          if (event.key === "Enter") {
-            event.preventDefault();
-            if (groupDraft.title.trim()) submitGroup();
-          }
-        }}
-      />
-    </li>
+    <input
+      type="text"
+      aria-label={localization.t("manuscript.groupName")}
+      class="w-full min-w-0 rounded bg-background px-2 py-1 text-sm ring-1 ring-ring ring-inset"
+      readonly={busy}
+      value={groupDraft.title}
+      use:focusGroupInput
+      oninput={(event) => {
+        editGroup(event.currentTarget.value);
+      }}
+      onkeydown={(event) => {
+        if (busy || event.isComposing) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          cancelGroup();
+        }
+        if (event.key === "Enter") {
+          event.preventDefault();
+          if (groupDraft.title.trim()) submitGroup();
+        }
+      }}
+    />
   {/if}
 {/snippet}
 
 {#snippet outline(children: ManuscriptBlock[], parent: number[])}
   {@const draftKey = groupDraft?.address.join(".")}
+  {@const span = groupDraft?.span}
+  {@const start =
+    span?.address.slice(0, -1).join(".") === parent.join(".") ? span.address.at(-1) : undefined}
   <ul>
     {#each children as block, index (block.type === "markdown" ? block.path : index)}
       {@const address = [...parent, index]}
       {@const key = address.join(".")}
-      {@const isSelected = selectedKeys.has(key)}
-      {#if draftKey === key}
-        {@render groupInput()}
-      {/if}
-      <li>
-        {#if block.type === "group"}
-          {@const expanded = !collapsed.has(key)}
-          <div
-            class="flex items-center hover:bg-sidebar-accent/40 data-selected:bg-sidebar-accent data-selected:hover:bg-sidebar-accent"
-            class:rounded-t={key === firstVisibleKey}
-            class:rounded-b={key === lastVisibleKey}
-            class:rounded-tl={indentationEdges[key]?.top}
-            class:rounded-bl={indentationEdges[key]?.bottom}
-            data-selected={isSelected ? "" : undefined}
-          >
-            <button
-              type="button"
-              disabled={rowsLocked}
-              aria-label={localization.t("manuscript.toggleGroup", { group: block.title })}
-              aria-expanded={expanded}
-              class="group flex size-7 shrink-0 items-center justify-center rounded"
-              onclick={() => {
-                toggleGroup(key, expanded);
-              }}
-              onkeydown={handleTreeKey}
-            >
-              <ChevronRightIcon class="size-4 group-aria-expanded:rotate-90" />
-            </button>
-            <button
-              type="button"
-              disabled={rowsLocked}
-              aria-pressed={isSelected}
-              class="min-w-0 flex-1 truncate rounded py-1 pr-2 text-left text-sm"
-              onclick={(event) => {
-                activateRow(event, address);
-              }}
-              onkeydown={handleTreeKey}
-            >
-              {block.title}
-            </button>
-          </div>
-          {#if expanded && (block.children.length > 0 || draftKey === `${key}.0`)}
-            <div class="ml-3 border-l border-sidebar-border pl-2">
-              {@render outline(block.children, address)}
-            </div>
-          {/if}
-        {:else}
-          <div
-            class="flex items-center gap-1 pr-2 pl-7 hover:bg-sidebar-accent/40 data-selected:bg-sidebar-accent data-selected:hover:bg-sidebar-accent data-open:ring-1 data-open:ring-sidebar-ring data-open:ring-inset"
-            class:rounded-t={key === firstVisibleKey}
-            class:rounded-b={key === lastVisibleKey}
-            class:rounded-tl={indentationEdges[key]?.top}
-            class:rounded-bl={indentationEdges[key]?.bottom}
-            data-open={activePath === block.path ? "" : undefined}
-            data-selected={isSelected ? "" : undefined}
-          >
-            <button
-              type="button"
-              disabled={rowsLocked}
-              aria-current={activePath === block.path ? "true" : undefined}
-              aria-pressed={isSelected}
-              title={block.path}
-              class="min-w-0 flex-1 truncate rounded py-1 text-left text-sm aria-current:font-semibold"
-              onclick={(event) => {
-                activateRow(event, address);
-              }}
-              ondblclick={(event) => {
-                if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openText(block.path);
-              }}
-              onkeydown={(event) => {
-                handleTreeKey(event);
-                if (event.key === "Enter" && !rowsLocked && !event.isComposing) {
-                  event.preventDefault();
-                  openText(block.path);
-                }
-              }}
-            >
-              {chapterName(block.path)}
-            </button>
-            <input
-              type="checkbox"
-              class="shrink-0"
-              title={localization.t("project.export", { chapter: chapterName(block.path) })}
-              aria-label={localization.t("project.export", { chapter: chapterName(block.path) })}
-              disabled={rowsLocked}
-              checked={exportChanges.get(block.path) ?? block.export}
-              onkeydown={handleTreeKey}
-              onchange={(event) => {
-                setExport(block.path, block.export, event.currentTarget.checked);
-              }}
-            />
-          </div>
+      {#if span && start !== undefined && index >= start && index < start + span.count}
+        {#if index === start}
+          <li>
+            {@render groupInput()}
+            <ul class="ml-3 border-l border-sidebar-border pl-2">
+              {#each children.slice(start, start + span.count) as child, offset (offset)}
+                {@render row(child, [...parent, start + offset])}
+              {/each}
+            </ul>
+          </li>
         {/if}
-      </li>
+      {:else}
+        {#if !span && draftKey === key}
+          <li>{@render groupInput()}</li>
+        {/if}
+        {@render row(block, address)}
+      {/if}
     {/each}
-    {#if draftKey === [...parent, children.length].join(".")}
-      {@render groupInput()}
+    {#if !span && draftKey === [...parent, children.length].join(".")}
+      <li>{@render groupInput()}</li>
     {/if}
   </ul>
+{/snippet}
+
+{#snippet row(block: ManuscriptBlock, address: number[])}
+  {@const key = address.join(".")}
+  {@const isSelected = selectedKeys.has(key)}
+  <li>
+    {#if block.type === "group"}
+      {@const expanded = !collapsed.has(key)}
+      <div
+        class="flex items-center hover:bg-sidebar-accent/40 data-selected:bg-sidebar-accent data-selected:hover:bg-sidebar-accent"
+        class:rounded-t={key === firstVisibleKey}
+        class:rounded-b={key === lastVisibleKey}
+        class:rounded-tl={indentationEdges[key]?.top}
+        class:rounded-bl={indentationEdges[key]?.bottom}
+        data-selected={isSelected ? "" : undefined}
+      >
+        <button
+          type="button"
+          disabled={rowsLocked}
+          aria-label={localization.t("manuscript.toggleGroup", { group: block.title })}
+          aria-expanded={expanded}
+          class="group flex size-7 shrink-0 items-center justify-center rounded"
+          onclick={() => {
+            toggleGroup(key, expanded);
+          }}
+          onkeydown={handleTreeKey}
+        >
+          <ChevronRightIcon class="size-4 group-aria-expanded:rotate-90" />
+        </button>
+        <button
+          type="button"
+          disabled={rowsLocked}
+          aria-pressed={isSelected}
+          class="min-w-0 flex-1 truncate rounded py-1 pr-2 text-left text-sm"
+          onclick={(event) => {
+            activateRow(event, address);
+          }}
+          onkeydown={handleTreeKey}
+        >
+          {block.title}
+        </button>
+      </div>
+      {#if expanded && (block.children.length > 0 || (!groupDraft?.span && groupDraft?.address.join(".") === `${key}.0`))}
+        <div class="ml-3 border-l border-sidebar-border pl-2">
+          {@render outline(block.children, address)}
+        </div>
+      {/if}
+    {:else}
+      <div
+        class="flex items-center gap-1 pr-2 pl-7 hover:bg-sidebar-accent/40 data-selected:bg-sidebar-accent data-selected:hover:bg-sidebar-accent data-open:ring-1 data-open:ring-sidebar-ring data-open:ring-inset"
+        class:rounded-t={key === firstVisibleKey}
+        class:rounded-b={key === lastVisibleKey}
+        class:rounded-tl={indentationEdges[key]?.top}
+        class:rounded-bl={indentationEdges[key]?.bottom}
+        data-open={activePath === block.path ? "" : undefined}
+        data-selected={isSelected ? "" : undefined}
+      >
+        <button
+          type="button"
+          disabled={rowsLocked}
+          aria-current={activePath === block.path ? "true" : undefined}
+          aria-pressed={isSelected}
+          title={block.path}
+          class="min-w-0 flex-1 truncate rounded py-1 text-left text-sm aria-current:font-semibold"
+          onclick={(event) => {
+            activateRow(event, address);
+          }}
+          ondblclick={(event) => {
+            if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openText(block.path);
+          }}
+          onkeydown={(event) => {
+            handleTreeKey(event);
+            if (event.key === "Enter" && !rowsLocked && !event.isComposing) {
+              event.preventDefault();
+              openText(block.path);
+            }
+          }}
+        >
+          {chapterName(block.path)}
+        </button>
+        <input
+          type="checkbox"
+          class="shrink-0"
+          title={localization.t("project.export", { chapter: chapterName(block.path) })}
+          aria-label={localization.t("project.export", { chapter: chapterName(block.path) })}
+          disabled={rowsLocked}
+          checked={exportChanges.get(block.path) ?? block.export}
+          onkeydown={handleTreeKey}
+          onchange={(event) => {
+            setExport(block.path, block.export, event.currentTarget.checked);
+          }}
+        />
+      </div>
+    {/if}
+  </li>
 {/snippet}
 
 <div class="min-h-full" bind:this={outlineRoot}>

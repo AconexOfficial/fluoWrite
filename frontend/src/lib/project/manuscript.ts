@@ -59,3 +59,35 @@ export function nextBlockAddress(
   const index = selected.at(-1) ?? 0;
   return [...selected.slice(0, -1), index + 1];
 }
+
+export interface GroupSpan {
+  address: number[];
+  count: number;
+}
+
+export interface GroupDraft {
+  address: number[];
+  title: string;
+  span?: GroupSpan;
+}
+
+/** Finds the consecutive sibling span covered by the selection, ignoring covered descendants. */
+export function groupSpan(selected: readonly number[][]): GroupSpan | undefined {
+  const keys = new Set(selected.map((address) => address.join(".")));
+  const roots = selected.filter(
+    (address) =>
+      !address.slice(1).some((_, depth) => keys.has(address.slice(0, depth + 1).join("."))),
+  );
+  roots.sort((a, b) => (a.at(-1) ?? 0) - (b.at(-1) ?? 0));
+  const address = roots[0];
+  const start = address?.at(-1);
+  if (start === undefined || address === undefined) return undefined;
+  const parent = address.slice(0, -1);
+  const adjacent = roots.every(
+    (row, offset) =>
+      row.length === address.length &&
+      row.at(-1) === start + offset &&
+      parent.every((index, depth) => row[depth] === index),
+  );
+  return adjacent ? { address, count: roots.length } : undefined;
+}
