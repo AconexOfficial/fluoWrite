@@ -59,6 +59,7 @@
   let availableProjects = $state<LibraryEntry[]>();
   let activeFolder = $state<string>();
   let chapter = $state<ChapterDraft>();
+  let selectedBlock = $state<number[]>();
   const exportChanges = new SvelteMap<string, boolean>();
   let decide = $state<((decision: SaveDecision) => void) | undefined>();
   let saveFailed = $state(false);
@@ -74,11 +75,15 @@
     editorKey++;
   }
 
-  async function selectChapter(path: string): Promise<void> {
-    if (path === chapter?.path) return;
+  async function selectBlock(address: number[] | undefined, path?: string): Promise<void> {
+    if (path === undefined || path === chapter?.path) {
+      selectedBlock = address;
+      return;
+    }
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
       await loadChapter(path);
+      selectedBlock = address;
       resetPendingChanges();
     });
   }
@@ -93,6 +98,7 @@
       if (!opened) return;
       project = deserializeManifest(opened);
       chapter = undefined;
+      selectedBlock = undefined;
       resetPendingChanges();
       activeFolder = folder(opened);
       closeProjectDialog();
@@ -351,17 +357,20 @@
 
   {#snippet leftSidebar()}
     {#if layout.activeRailId === "manuscript" && project}
-      <ManuscriptTree
-        blocks={project.manuscript}
-        selected={chapter?.path}
-        busy={projectBusy}
-        select={(path: string) => void selectChapter(path)}
-        {exportChanges}
-        setExport={(path: string, original: boolean, include: boolean) => {
-          if (include === original) exportChanges.delete(path);
-          else exportChanges.set(path, include);
-        }}
-      />
+      {#key activeFolder}
+        <ManuscriptTree
+          blocks={project.manuscript}
+          selected={selectedBlock}
+          activePath={chapter?.path}
+          busy={projectBusy}
+          select={(address: number[] | undefined, path?: string) => void selectBlock(address, path)}
+          {exportChanges}
+          setExport={(path: string, original: boolean, include: boolean) => {
+            if (include === original) exportChanges.delete(path);
+            else exportChanges.set(path, include);
+          }}
+        />
+      {/key}
     {/if}
   {/snippet}
 
