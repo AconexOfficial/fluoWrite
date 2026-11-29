@@ -219,6 +219,24 @@ func (service *ProjectService) MoveManuscriptBlock(
 	return moved, nil
 }
 
+// MoveManuscriptBlocks relocates siblings together in the active project's outline.
+func (service *ProjectService) MoveManuscriptBlocks(
+	ctx context.Context, request project.BlockBatchMove,
+) (project.BlockBatchMoveResult, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.BlockBatchMoveResult{}, errNoProject
+	}
+	moved, err := service.active.MoveBlocks(ctx, request, time.Now())
+	if err != nil {
+		return project.BlockBatchMoveResult{}, fmt.Errorf("move manuscript blocks: %w", err)
+	}
+
+	return moved, nil
+}
+
 func (service *ProjectService) activate(opened *project.Project) (*project.Manifest, error) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()

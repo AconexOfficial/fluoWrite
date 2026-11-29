@@ -21,6 +21,23 @@ export interface BlockAddition {
 }
 
 /**
+ * BlockBatchMove relocates distinct siblings together, in manuscript order.
+ */
+export interface BlockBatchMove {
+    "sources": (number[] | null)[] | null;
+    "target": number[] | null;
+    "position": string;
+}
+
+/**
+ * BlockBatchMoveResult contains the updated manifest and final addresses in manuscript order.
+ */
+export interface BlockBatchMoveResult {
+    "manifest": Manifest;
+    "addresses": (number[] | null)[] | null;
+}
+
+/**
  * BlockCreation requests a block at the root, inside the selected group, or after the selected text.
  * Anchor is the zero-based address of the selected block; an empty anchor targets the root.
  * After inserts a sibling even when the anchor is a Group.

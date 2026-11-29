@@ -61,6 +61,13 @@ export function MoveManuscriptBlock(request: project$0.BlockMove): $CancellableP
 }
 
 /**
+ * MoveManuscriptBlocks relocates siblings together in the active project's outline.
+ */
+export function MoveManuscriptBlocks(request: project$0.BlockBatchMove): $CancellablePromise<project$0.BlockBatchMoveResult> {
+    return $Call.ByID(4072649293, request);
+}
+
+/**
  * NewProject creates a new story inside the default library.
  */
 export function NewProject(title: string): $CancellablePromise<project$0.Manifest | null> {

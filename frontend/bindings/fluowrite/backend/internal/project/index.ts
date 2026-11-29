@@ -4,6 +4,8 @@
 export type {
     Block,
     BlockAddition,
+    BlockBatchMove,
+    BlockBatchMoveResult,
     BlockCreation,
     BlockGrouping,
     BlockMove,
