@@ -35,6 +35,7 @@ type projectNameConflictError struct {
 type ProjectService struct {
 	mutex         sync.Mutex
 	active        *project.Project
+	cacheSession  project.CacheSession
 	closeApproved atomic.Bool
 }
 
@@ -237,10 +238,32 @@ func (service *ProjectService) MoveManuscriptBlocks(
 	return moved, nil
 }
 
+// DeleteManuscriptBlocks archives and removes the selected manuscript blocks.
+func (service *ProjectService) DeleteManuscriptBlocks(
+	ctx context.Context, request project.BlockDeletion,
+) (project.BlockDeletionResult, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.BlockDeletionResult{}, errNoProject
+	}
+	deleted, err := service.active.DeleteBlocks(ctx, request, time.Now())
+	if err != nil {
+		return project.BlockDeletionResult{}, fmt.Errorf("delete manuscript blocks: %w", err)
+	}
+
+	return deleted, nil
+}
+
 func (service *ProjectService) activate(opened *project.Project) (*project.Manifest, error) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 
+	err := service.cacheSession.ClearOnFirstAccess(opened)
+	if err != nil {
+		return nil, fmt.Errorf("clear project cache: %w", errors.Join(err, opened.Close()))
+	}
 	if service.active != nil {
 		err := service.active.Close()
 		if err != nil {

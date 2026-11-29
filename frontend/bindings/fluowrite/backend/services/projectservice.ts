@@ -33,6 +33,13 @@ export function ConfirmClose(): $CancellablePromise<void> {
 }
 
 /**
+ * DeleteManuscriptBlocks archives and removes the selected manuscript blocks.
+ */
+export function DeleteManuscriptBlocks(request: project$0.BlockDeletion): $CancellablePromise<project$0.BlockDeletionResult> {
+    return $Call.ByID(3636869023, request);
+}
+
+/**
  * GetProjectNameSnapshot lists occupied names and returns the library path for previews.
  */
 export function GetProjectNameSnapshot(): $CancellablePromise<$models.ProjectNameSnapshot> {

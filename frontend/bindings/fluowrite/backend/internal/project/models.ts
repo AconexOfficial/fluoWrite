@@ -50,6 +50,22 @@ export interface BlockCreation {
 }
 
 /**
+ * BlockDeletion identifies selected outline addresses and the latest edits for affected Text.
+ */
+export interface BlockDeletion {
+    "addresses": (number[] | null)[] | null;
+    "changes": SaveChanges;
+}
+
+/**
+ * BlockDeletionResult includes the committed outline and any post-commit cleanup warning.
+ */
+export interface BlockDeletionResult {
+    "manifest": Manifest;
+    "warning"?: string;
+}
+
+/**
  * BlockGrouping requests a named wrapper around the selected manuscript addresses.
  */
 export interface BlockGrouping {

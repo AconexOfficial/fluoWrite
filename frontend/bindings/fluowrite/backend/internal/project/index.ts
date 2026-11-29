@@ -7,6 +7,8 @@ export type {
     BlockBatchMove,
     BlockBatchMoveResult,
     BlockCreation,
+    BlockDeletion,
+    BlockDeletionResult,
     BlockGrouping,
     BlockMove,
     ChapterEdit,
