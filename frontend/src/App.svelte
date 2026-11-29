@@ -534,7 +534,7 @@
           moveBlock={(move: ManuscriptMove, reveal: boolean, sources: number[][]) =>
             void moveBlock(move, reveal, sources)}
           explainBlockedMove={() => {
-            appNotice?.show("info", localization.t("manuscript.mixedMove"));
+            appNotice?.show("warning", localization.t("manuscript.mixedMove"));
           }}
           selectMany={(addresses: number[][]) => {
             selectedBlocks = addresses;

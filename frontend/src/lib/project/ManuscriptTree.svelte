@@ -1,6 +1,6 @@
 <script lang="ts">
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-  import XIcon from "@lucide/svelte/icons/x";
+  import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import { tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import {
@@ -85,6 +85,32 @@
     blockedDrag = dragSources === undefined;
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("application/x-fluowrite-manuscript", key);
+    if (selectedKeys.has(key) && selected.length > 1) setSelectionDragImage(event.dataTransfer);
+  }
+
+  function setSelectionDragImage(transfer: DataTransfer): void {
+    const preview = document.createElement("div");
+    preview.setAttribute("aria-hidden", "true");
+    preview.className =
+      "pointer-events-none fixed top-0 right-full w-max max-w-64 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md";
+    const ordered = selected.toSorted((left, right) =>
+      left.join(".").localeCompare(right.join("."), undefined, { numeric: true }),
+    );
+    const baseDepth = Math.min(...ordered.map((address) => address.length));
+    for (const address of ordered) {
+      const block = blockAt(blocks, address);
+      if (!block) continue;
+      const row = document.createElement("div");
+      row.className = "truncate";
+      row.style.paddingInlineStart = `${String((address.length - baseDepth) * 0.75)}rem`;
+      row.textContent = block.type === "group" ? block.title : chapterName(block.path);
+      preview.append(row);
+    }
+    document.body.append(preview);
+    transfer.setDragImage(preview, 12, 12);
+    requestAnimationFrame(() => {
+      preview.remove();
+    });
   }
 
   function endDrag(): void {
@@ -587,7 +613,9 @@
 >
   {#if blockedDrag}
     <div aria-hidden="true" class="pointer-events-none sticky top-1/2 z-10 flex h-0 justify-center">
-      <XIcon class="size-14 shrink-0 -translate-y-1/2 text-destructive" />
+      <TriangleAlertIcon
+        class="size-14 shrink-0 -translate-y-1/2 text-amber-700 dark:text-amber-400"
+      />
     </div>
   {/if}
   <div class={blockedDrag ? "opacity-50 blur-[1px] grayscale" : undefined}>
