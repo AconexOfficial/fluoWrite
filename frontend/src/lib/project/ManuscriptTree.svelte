@@ -38,6 +38,21 @@
   const visible = $derived(visibleAddresses(blocks, []));
   const firstVisibleKey = $derived(visible[0]?.join("."));
   const lastVisibleKey = $derived(visible.at(-1)?.join("."));
+  const indentationEdges = $derived(
+    Object.fromEntries(
+      visible.map((address, index) => {
+        const previous = visible[index - 1];
+        const next = visible[index + 1];
+        return [
+          address.join("."),
+          {
+            top: previous !== undefined && previous.length !== address.length,
+            bottom: next !== undefined && next.length !== address.length,
+          },
+        ];
+      }),
+    ),
+  );
   let outlineRoot = $state<HTMLDivElement>();
   let rangeAnchor: string | undefined;
 
@@ -196,6 +211,8 @@
             class="flex items-center hover:bg-sidebar-accent data-selected:bg-sidebar-accent"
             class:rounded-t={key === firstVisibleKey}
             class:rounded-b={key === lastVisibleKey}
+            class:rounded-tl={indentationEdges[key]?.top}
+            class:rounded-bl={indentationEdges[key]?.bottom}
             data-selected={isSelected ? "" : undefined}
           >
             <button
@@ -234,6 +251,8 @@
             class="flex items-center gap-1 pr-2 pl-7 hover:bg-sidebar-accent data-selected:bg-sidebar-accent data-open:ring-1 data-open:ring-sidebar-ring data-open:ring-inset"
             class:rounded-t={key === firstVisibleKey}
             class:rounded-b={key === lastVisibleKey}
+            class:rounded-tl={indentationEdges[key]?.top}
+            class:rounded-bl={indentationEdges[key]?.bottom}
             data-open={activePath === block.path ? "" : undefined}
             data-selected={isSelected ? "" : undefined}
           >
