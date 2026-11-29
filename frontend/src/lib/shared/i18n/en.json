@@ -25,6 +25,7 @@
   "manuscript.newGroup": "New Group",
   "manuscript.newRootText": "New Text at manuscript root",
   "manuscript.newRootGroup": "New Group at manuscript root",
+  "manuscript.bulkExport": "Include selected Text in export",
   "manuscript.groupName": "Group name",
   "manuscript.toggleGroup": "Toggle {{group}}",
   "common.close": "Close",

@@ -25,6 +25,7 @@
   "manuscript.newGroup": "Neue Gruppe",
   "manuscript.newRootText": "Neuer Text auf oberster Ebene",
   "manuscript.newRootGroup": "Neue Gruppe auf oberster Ebene",
+  "manuscript.bulkExport": "Ausgewählte Texte in den Export aufnehmen",
   "manuscript.groupName": "Gruppenname",
   "manuscript.toggleGroup": "{{group}} ein- oder ausklappen",
   "common.close": "Schließen",

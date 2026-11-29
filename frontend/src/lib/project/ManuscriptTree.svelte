@@ -1,7 +1,7 @@
 <script lang="ts">
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-  import { SvelteSet } from "svelte/reactivity";
-  import { chapterName, type ManuscriptBlock } from "./manuscript";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { blockAt, chapterName, type ManuscriptBlock } from "./manuscript";
   import { localization } from "$lib/shared/i18n/localization.svelte";
 
   let {
@@ -36,7 +36,32 @@
   const rowsLocked = $derived(busy || groupDraft !== undefined);
   const selectedKeys = $derived(new Set(selected.map((address) => address.join("."))));
   const visible = $derived(visibleAddresses(blocks, []));
+  const exportTargets = $derived.by(() => {
+    const targets = new SvelteMap<string, boolean>();
+    function collect(block: ManuscriptBlock): void {
+      if (block.type === "markdown") targets.set(block.path, block.export);
+      else block.children.forEach(collect);
+    }
+    for (const address of selected) {
+      const block = blockAt(blocks, address);
+      if (block) collect(block);
+    }
+    return targets;
+  });
+  const includedCount = $derived.by(() => {
+    let count = 0;
+    for (const [path, original] of exportTargets) {
+      if (exportChanges.get(path) ?? original) count++;
+    }
+    return count;
+  });
+  const allIncluded = $derived(exportTargets.size > 0 && includedCount === exportTargets.size);
   let rangeAnchor: string | undefined;
+
+  function toggleBulkExport(): void {
+    const include = !allIncluded;
+    for (const [path, original] of exportTargets) setExport(path, original, include);
+  }
 
   function visibleAddresses(children: ManuscriptBlock[], parent: number[]): number[][] {
     return children.flatMap((block, index) => {
@@ -240,4 +265,16 @@
   </ul>
 {/snippet}
 
+<div class="mb-1 flex justify-end px-2">
+  <input
+    type="checkbox"
+    title={localization.t("manuscript.bulkExport")}
+    aria-label={localization.t("manuscript.bulkExport")}
+    disabled={rowsLocked || exportTargets.size === 0}
+    checked={allIncluded}
+    indeterminate={includedCount > 0 && !allIncluded}
+    onkeydown={handleTreeKey}
+    onchange={toggleBulkExport}
+  />
+</div>
 {@render outline(blocks, [])}
