@@ -103,13 +103,13 @@
     let top = rect.top;
     if (block?.type === "group" && fraction >= 0.25 && fraction <= 0.75) {
       move = { source: dragSource, target: address, position: "inside" };
+    } else if (fraction < 0.5) {
+      move = { source: dragSource, target: address, position: "before" };
     } else {
-      const before = fraction < 0.5;
-      const boundary = before ? index : index + 1;
       const indent = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.3125;
       const depth = Math.floor((event.clientX - root.left) / indent) + 1;
-      move = boundaryMove(dragSource, visible[boundary - 1], visible[boundary], depth);
-      top = before ? rect.top : rect.bottom;
+      move = boundaryMove(dragSource, address, visible[index + 1], depth);
+      top = rect.bottom;
     }
     if (!move || !outsideSource(move)) return;
     event.preventDefault();
@@ -314,11 +314,16 @@
     let next = current;
     switch (event.key) {
       case "ArrowUp":
-        next = visible[index < 0 ? visible.length - 1 : index - 1] ?? current;
+      case "ArrowDown": {
+        const up = event.key === "ArrowUp";
+        if (!current) {
+          next = blocks.length ? [up ? blocks.length - 1 : 0] : undefined;
+          break;
+        }
+        const sibling = [...current.slice(0, -1), (current.at(-1) ?? 0) + (up ? -1 : 1)];
+        if (blockAt(blocks, sibling)) next = sibling;
         break;
-      case "ArrowDown":
-        next = visible[index + 1] ?? current;
-        break;
+      }
       case "ArrowLeft":
         if (current && current.length > 1) next = current.slice(0, -1);
         break;
