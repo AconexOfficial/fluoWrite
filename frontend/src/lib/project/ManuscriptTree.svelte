@@ -104,8 +104,8 @@
     });
   }
 
-  function activateRow(event: MouseEvent, address: number[]): void {
-    if (event.detail > 1) return;
+  function activateRow(event: MouseEvent | KeyboardEvent, address: number[]): void {
+    if (event instanceof MouseEvent && event.detail > 1) return;
     const key = address.join(".");
     if (event.shiftKey) {
       const anchor = rangeAnchor ?? selected[0]?.join(".");
@@ -201,17 +201,31 @@
     collapsed.add(key);
   }
 
-  function handleTreeKey(event: KeyboardEvent): void {
-    if (rowsLocked || event.isComposing) return;
-    if (event.key === "Escape") clearSelection();
-  }
-
   function navigate(event: KeyboardEvent): void {
     if (!(event.target instanceof Node) || !outlineRoot?.contains(event.target)) return;
     if (rowsLocked || event.isComposing || event.defaultPrevented) return;
-    if (event.ctrlKey || event.metaKey || event.altKey || !event.key.startsWith("Arrow")) return;
+    if (event.key === "Escape") {
+      clearSelection();
+      return;
+    }
+    if (event.altKey) return;
     const index = navigationIndex();
     const current = visible[index];
+    if (event.key === " " || event.key === "Enter") {
+      const control =
+        event.target instanceof Element && event.target.closest("input, [aria-expanded]");
+      if (control || !current) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      if (event.key === " " || event.ctrlKey || event.metaKey || event.shiftKey) {
+        activateRow(event, current);
+      } else {
+        const block = blockAt(blocks, current);
+        if (block?.type === "markdown") openText(block.path);
+      }
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || !event.key.startsWith("Arrow")) return;
     let next = current;
     switch (event.key) {
       case "ArrowUp":
@@ -355,7 +369,6 @@
           onclick={() => {
             toggleGroup(key, expanded);
           }}
-          onkeydown={handleTreeKey}
         >
           <ChevronRightIcon class="size-4 group-aria-expanded:rotate-90" />
         </button>
@@ -367,7 +380,6 @@
           onclick={(event) => {
             activateRow(event, address);
           }}
-          onkeydown={handleTreeKey}
         >
           {block.title}
         </button>
@@ -402,13 +414,6 @@
           ondblclick={(event) => {
             if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openText(block.path);
           }}
-          onkeydown={(event) => {
-            handleTreeKey(event);
-            if (event.key === "Enter" && !rowsLocked && !event.isComposing) {
-              event.preventDefault();
-              openText(block.path);
-            }
-          }}
         >
           {chapterName(block.path)}
         </button>
@@ -419,7 +424,6 @@
           aria-label={localization.t("project.export", { chapter: chapterName(block.path) })}
           disabled={rowsLocked}
           checked={exportChanges.get(block.path) ?? block.export}
-          onkeydown={handleTreeKey}
           onchange={(event) => {
             setExport(block.path, block.export, event.currentTarget.checked);
           }}
