@@ -11,6 +11,7 @@
   } from "./manuscript";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import { keyboardMove, remapMovedAddress, type ManuscriptMove } from "./manuscript-move";
+  import { boundaryMove, outsideSource } from "./manuscript-drop";
 
   let {
     blocks,
@@ -67,6 +68,61 @@
   let rangeAnchor: string | undefined;
   let highlighted = $state<string>();
   let lastHighlighted: string | undefined;
+  let dragSource: number[] | undefined;
+  let dropPreview = $state<{ move: ManuscriptMove; top: number }>();
+
+  function startDrag(event: DragEvent): void {
+    const key = rowKey(event.target);
+    if (rowsLocked || key === undefined || !event.dataTransfer) {
+      event.preventDefault();
+      return;
+    }
+    dragSource = key.split(".").map(Number);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", key);
+  }
+
+  function endDrag(): void {
+    dragSource = undefined;
+    dropPreview = undefined;
+  }
+
+  function previewDrop(event: DragEvent): void {
+    dropPreview = undefined;
+    if (!dragSource || !outlineRoot || rowsLocked) return;
+    const row = event.target instanceof Element ? event.target.closest("[data-row-address]") : null;
+    const key = rowKey(row);
+    const index = visible.findIndex((address) => address.join(".") === key);
+    const address = visible[index];
+    if (!row || !address) return;
+    const rect = row.getBoundingClientRect();
+    const root = outlineRoot.getBoundingClientRect();
+    const fraction = (event.clientY - rect.top) / rect.height;
+    const block = blockAt(blocks, address);
+    let move: ManuscriptMove | undefined;
+    let top = rect.top;
+    if (block?.type === "group" && fraction >= 0.25 && fraction <= 0.75) {
+      move = { source: dragSource, target: address, position: "inside" };
+    } else {
+      const before = fraction < 0.5;
+      const boundary = before ? index : index + 1;
+      const indent = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.3125;
+      const depth = Math.floor((event.clientX - root.left) / indent) + 1;
+      move = boundaryMove(dragSource, visible[boundary - 1], visible[boundary], depth);
+      top = before ? rect.top : rect.bottom;
+    }
+    if (!move || !outsideSource(move)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    dropPreview = { move, top: top - root.top };
+  }
+
+  function dropBlock(event: DragEvent): void {
+    previewDrop(event);
+    const move = dropPreview?.move;
+    endDrag();
+    if (move) moveBlock(move, false);
+  }
 
   function highlight(key: string): void {
     highlighted = key;
@@ -384,13 +440,18 @@
     {#if block.type === "group"}
       {@const expanded = !collapsed.has(key)}
       <div
-        class="flex items-center data-highlighted:bg-sidebar-accent/40 data-selected:bg-sidebar-accent"
+        class="flex items-center data-drop-group:ring-2 data-drop-group:ring-sidebar-ring data-drop-group:ring-inset data-highlighted:bg-sidebar-accent/40 data-selected:bg-sidebar-accent"
         class:rounded-t={key === firstVisibleKey}
         class:rounded-b={key === lastVisibleKey}
         class:rounded-tl={indentationEdges[key]?.top}
         class:rounded-bl={indentationEdges[key]?.bottom}
         data-selected={isSelected ? "" : undefined}
         data-row-address={key}
+        draggable={!rowsLocked}
+        data-drop-group={dropPreview?.move.position === "inside" &&
+        dropPreview.move.target.join(".") === key
+          ? ""
+          : undefined}
         data-highlighted={highlighted === key ? "" : undefined}
       >
         <button
@@ -432,6 +493,7 @@
         data-open={activePath === block.path ? "" : undefined}
         data-selected={isSelected ? "" : undefined}
         data-row-address={key}
+        draggable={!rowsLocked}
         data-highlighted={highlighted === key ? "" : undefined}
       >
         <button
@@ -470,8 +532,17 @@
   role="group"
   aria-label={localization.t("shell.manuscript")}
   tabindex="-1"
-  class="min-h-full"
+  class="relative min-h-full"
   bind:this={outlineRoot}
+  ondragstart={startDrag}
+  ondragend={endDrag}
+  ondragover={previewDrop}
+  ondragleave={(event) => {
+    if (!(event.relatedTarget instanceof Node) || !outlineRoot?.contains(event.relatedTarget)) {
+      dropPreview = undefined;
+    }
+  }}
+  ondrop={dropBlock}
   onpointermove={handlePointerMove}
   onpointerleave={() => (highlighted = undefined)}
   onfocusin={(event) => {
@@ -485,4 +556,12 @@
   }}
 >
   {@render outline(blocks, [])}
+  {#if dropPreview && dropPreview.move.position !== "inside"}
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute right-0 z-10 h-0.5 -translate-y-1/2 bg-sidebar-ring"
+      style:top={`${String(dropPreview.top)}px`}
+      style:left={`${String((dropPreview.move.target.length - 1) * 1.3125)}rem`}
+    ></div>
+  {/if}
 </div>
