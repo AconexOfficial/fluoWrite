@@ -434,7 +434,7 @@
       />
       <input
         type="checkbox"
-        class="ml-2 shrink-0"
+        class="mx-2 shrink-0"
         title={localization.t("manuscript.bulkExport")}
         aria-label={localization.t("manuscript.bulkExport")}
         disabled={projectBusy || groupDraft !== undefined || exportTargets.size === 0}
