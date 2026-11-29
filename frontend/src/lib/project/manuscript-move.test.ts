@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { keyboardMove, remapMovedAddress } from "./manuscript-move";
+import {
+  dragMoveSources,
+  keyboardMove,
+  remapBatchMovedAddress,
+  remapMovedAddress,
+} from "./manuscript-move";
 import type { ManuscriptBlock } from "./manuscript";
 
 describe("manuscript moves", () => {
@@ -23,5 +28,33 @@ describe("manuscript moves", () => {
     expect(remapMovedAddress([0, 2], [0], [1, 0])).toEqual([1, 0, 2]);
     expect(remapMovedAddress([2, 0], [0], [1, 0])).toEqual([1, 1]);
     expect(remapMovedAddress([0, 1], [0, 0], [1])).toEqual([0, 0]);
+  });
+
+  it("orders dragged siblings and includes a selected descendant only through its group", () => {
+    const selected = [[4], [1, 0], [1]];
+    expect(dragMoveSources([1, 0], selected)).toEqual([[1], [4]]);
+    expect(dragMoveSources([2], selected)).toEqual([[2]]);
+    expect(dragMoveSources([4], [[1, 0], [4]])).toBeUndefined();
+    expect(
+      dragMoveSources(
+        [1, 0],
+        [
+          [1, 0],
+          [2, 0],
+        ],
+      ),
+    ).toBeUndefined();
+  });
+
+  it("remaps a batch without losing selected descendants or shifting the destination twice", () => {
+    const sources = [[1], [3]];
+    const destinations = [
+      [2, 1],
+      [2, 2],
+    ];
+    expect(remapBatchMovedAddress([1, 0], sources, destinations)).toEqual([2, 1, 0]);
+    expect(remapBatchMovedAddress([3], sources, destinations)).toEqual([2, 2]);
+    expect(remapBatchMovedAddress([2], sources, destinations)).toEqual([1]);
+    expect(remapBatchMovedAddress([4, 1], sources, destinations)).toEqual([2, 3]);
   });
 });

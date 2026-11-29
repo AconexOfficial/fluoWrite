@@ -34,16 +34,51 @@ function startsWith(address: readonly number[], prefix: readonly number[]): bool
   return prefix.every((index, depth) => address[depth] === index);
 }
 
+/** Returns the dragged roots in sibling order, or undefined for a mixed-parent drag. */
+export function dragMoveSources(dragged: number[], selected: number[][]): number[][] | undefined {
+  const keys = new Set(selected.map((address) => address.join(".")));
+  if (!keys.has(dragged.join("."))) return [dragged];
+  const roots = selected.filter((address) => {
+    for (let depth = 1; depth < address.length; depth++) {
+      if (keys.has(address.slice(0, depth).join("."))) return false;
+    }
+    return true;
+  });
+  const first = roots[0];
+  if (!first) return undefined;
+  const parent = first.slice(0, -1);
+  if (
+    roots.some((address) => address.length !== parent.length + 1 || !startsWith(address, parent))
+  ) {
+    return undefined;
+  }
+  return roots.sort((left, right) => (left.at(-1) ?? 0) - (right.at(-1) ?? 0));
+}
+
 /** Maps an old address through a removal and an insertion at the final address. */
 export function remapMovedAddress(
   address: readonly number[],
   source: readonly number[],
   destination: readonly number[],
 ): number[] {
-  if (startsWith(address, source)) return [...destination, ...address.slice(source.length)];
+  return remapBatchMovedAddress(address, [source], [destination]);
+}
+
+/** Maps an address through ordered sibling removals and insertions. */
+export function remapBatchMovedAddress(
+  address: readonly number[],
+  sources: readonly (readonly number[])[],
+  destinations: readonly (readonly number[])[],
+): number[] {
+  for (const [index, source] of sources.entries()) {
+    const destination = destinations[index];
+    if (destination && startsWith(address, source)) {
+      return [...destination, ...address.slice(source.length)];
+    }
+  }
   const current = [...address];
-  shiftSibling(current, source, -1);
-  shiftSibling(current, destination, 1);
+  for (const source of sources.toReversed()) shiftSibling(current, source, -1);
+  for (const destination of destinations) shiftSibling(current, destination, 1);
   return current;
 }
 

@@ -20,6 +20,7 @@
   } from "$lib/frame/index.js";
   import LanguagePicker from "$lib/frame/LanguagePicker.svelte";
   import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
+  import AppNotice from "$lib/components/AppNotice.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import {
     AddManuscriptBlock,
@@ -27,7 +28,7 @@
     GetProjectNameSnapshot,
     GroupManuscriptBlocks,
     ListProjects,
-    MoveManuscriptBlock,
+    MoveManuscriptBlocks,
     NewProject,
     OpenProject,
     ReadChapter,
@@ -58,7 +59,8 @@
     type ManuscriptBlock,
     type ProjectManifest,
   } from "$lib/project/manuscript";
-  import { remapMovedAddress, type ManuscriptMove } from "$lib/project/manuscript-move";
+  import { remapBatchMovedAddress, type ManuscriptMove } from "$lib/project/manuscript-move";
+  import type { StatusCategory } from "$lib/components/status-category";
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
   import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
@@ -77,11 +79,12 @@
   const multipleSelected = $derived(selectedBlocks.length > 1);
   const grouping = $derived(groupSpan(selectedBlocks));
   let groupDraft = $state<GroupDraft>();
+  let appNotice = $state<{ show: (category: StatusCategory, text: string) => void }>();
   let tree = $state<{
     expandParent: (address: readonly number[]) => void;
     revealInsertion: (address: readonly number[]) => void;
     revealGrouping: (span: GroupSpan) => void;
-    revealMove: (source: number[], destination: number[], reveal: boolean) => void;
+    revealMove: (remap: (address: number[]) => number[], reveal: number[] | undefined) => void;
   }>();
   const exportChanges = new SvelteMap<string, boolean>();
   const exportTargets = $derived.by(() => {
@@ -188,17 +191,25 @@
     });
   }
 
-  async function moveBlock(move: ManuscriptMove, reveal: boolean): Promise<void> {
+  async function moveBlock(
+    { target, position }: ManuscriptMove,
+    reveal: boolean,
+    sources: number[][],
+  ): Promise<void> {
     if (!project || groupDraft) return;
     await runProjectOperation(async () => {
-      const moved = await MoveManuscriptBlock(move);
-      const destination = moved.address;
-      if (!destination?.length) throw new Error("Missing moved manuscript block address");
-      project = deserializeManifest(moved.manifest);
-      selectedBlocks = selectedBlocks.map((address) =>
-        remapMovedAddress(address, move.source, destination),
+      const moved = await MoveManuscriptBlocks({ sources, target, position });
+      const destinations = moved.addresses?.filter(
+        (address): address is number[] => address !== null && address.length > 0,
       );
-      tree?.revealMove(move.source, destination, reveal);
+      if (destinations?.length !== sources.length) {
+        throw new Error("Missing moved manuscript block addresses");
+      }
+      const remap = (address: number[]): number[] =>
+        remapBatchMovedAddress(address, sources, destinations);
+      project = deserializeManifest(moved.manifest);
+      selectedBlocks = selectedBlocks.map(remap);
+      tree?.revealMove(remap, reveal ? destinations[0] : undefined);
     });
   }
 
@@ -392,6 +403,7 @@
 </script>
 
 <svelte:window onkeydown={handleSaveShortcut} />
+<AppNotice bind:this={appNotice} />
 
 <MainFrame {layout} {railItems} bridge={windowBridge}>
   {#snippet titleBarLeading()}
@@ -519,7 +531,11 @@
             groupDraft = undefined;
           }}
           openText={(path: string) => void openText(path)}
-          moveBlock={(move: ManuscriptMove, reveal: boolean) => void moveBlock(move, reveal)}
+          moveBlock={(move: ManuscriptMove, reveal: boolean, sources: number[][]) =>
+            void moveBlock(move, reveal, sources)}
+          explainBlockedMove={() => {
+            appNotice?.show("info", localization.t("manuscript.mixedMove"));
+          }}
           selectMany={(addresses: number[][]) => {
             selectedBlocks = addresses;
           }}

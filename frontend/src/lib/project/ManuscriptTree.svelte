@@ -1,5 +1,6 @@
 <script lang="ts">
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+  import XIcon from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import {
@@ -10,7 +11,7 @@
     type ManuscriptBlock,
   } from "./manuscript";
   import { localization } from "$lib/shared/i18n/localization.svelte";
-  import { keyboardMove, remapMovedAddress, type ManuscriptMove } from "./manuscript-move";
+  import { dragMoveSources, keyboardMove, type ManuscriptMove } from "./manuscript-move";
   import { boundaryMove, outsideSource } from "./manuscript-drop";
 
   let {
@@ -24,6 +25,7 @@
     cancelGroup,
     openText,
     moveBlock,
+    explainBlockedMove,
     selectMany,
     exportChanges,
     setExport,
@@ -37,7 +39,8 @@
     submitGroup: () => void;
     cancelGroup: () => void;
     openText: (path: string) => void;
-    moveBlock: (move: ManuscriptMove, reveal: boolean) => void;
+    moveBlock: (move: ManuscriptMove, reveal: boolean, sources: number[][]) => void;
+    explainBlockedMove: () => void;
     selectMany: (addresses: number[][]) => void;
     exportChanges: ReadonlyMap<string, boolean>;
     setExport: (path: string, original: boolean, include: boolean) => void;
@@ -68,7 +71,8 @@
   let rangeAnchor: string | undefined;
   let highlighted = $state<string>();
   let lastHighlighted: string | undefined;
-  let dragSource: number[] | undefined;
+  let dragSources: number[][] | undefined;
+  let blockedDrag = $state(false);
   let dropPreview = $state<{ move: ManuscriptMove; top: number }>();
 
   function startDrag(event: DragEvent): void {
@@ -77,19 +81,29 @@
       event.preventDefault();
       return;
     }
-    dragSource = key.split(".").map(Number);
+    dragSources = dragMoveSources(key.split(".").map(Number), selected);
+    blockedDrag = dragSources === undefined;
     event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", key);
+    event.dataTransfer.setData("application/x-fluowrite-manuscript", key);
   }
 
   function endDrag(): void {
-    dragSource = undefined;
+    dragSources = undefined;
+    blockedDrag = false;
     dropPreview = undefined;
   }
 
   function previewDrop(event: DragEvent): void {
     dropPreview = undefined;
-    if (!dragSource || !outlineRoot || rowsLocked) return;
+    if (!outlineRoot || rowsLocked) return;
+    if (blockedDrag) {
+      // Receive the drop so we can explain why no move was performed.
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      return;
+    }
+    const dragSource = dragSources?.[0];
+    if (!dragSources || !dragSource) return;
     const row = event.target instanceof Element ? event.target.closest("[data-row-address]") : null;
     const key = rowKey(row);
     const index = visible.findIndex((address) => address.join(".") === key);
@@ -111,17 +125,26 @@
       move = boundaryMove(dragSource, address, visible[index + 1], depth);
       top = rect.bottom;
     }
-    if (!move || !outsideSource(move)) return;
+    if (!move) return;
+    const destination = move;
+    if (dragSources.some((source) => !outsideSource({ ...destination, source }))) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     dropPreview = { move, top: top - root.top };
   }
 
   function dropBlock(event: DragEvent): void {
+    if (blockedDrag) {
+      event.preventDefault();
+      endDrag();
+      explainBlockedMove();
+      return;
+    }
     previewDrop(event);
     const move = dropPreview?.move;
+    const sources = dragSources;
     endDrag();
-    if (move) moveBlock(move, false);
+    if (move && sources) moveBlock(move, false, sources);
   }
 
   function highlight(key: string): void {
@@ -252,9 +275,11 @@
     });
   }
 
-  export function revealMove(source: number[], destination: number[], reveal: boolean): void {
-    const remap = (key: string): string =>
-      remapMovedAddress(key.split(".").map(Number), source, destination).join(".");
+  export function revealMove(
+    remapAddress: (address: number[]) => number[],
+    reveal: number[] | undefined,
+  ): void {
+    const remap = (key: string): string => remapAddress(key.split(".").map(Number)).join(".");
     const keys = Array.from(collapsed, remap);
     collapsed.clear();
     for (const key of keys) collapsed.add(key);
@@ -262,8 +287,8 @@
     if (lastHighlighted !== undefined) lastHighlighted = remap(lastHighlighted);
     if (highlighted !== undefined) highlighted = remap(highlighted);
     if (reveal) {
-      expandParent(destination);
-      if (outlineRoot?.contains(document.activeElement)) showRow(destination);
+      expandParent(reveal);
+      if (outlineRoot?.contains(document.activeElement)) showRow(reveal);
     }
   }
 
@@ -307,7 +332,7 @@
       const move = keyboardMove(blocks, current, event.key);
       if (move) {
         outlineRoot.focus({ preventScroll: true });
-        moveBlock(move, true);
+        moveBlock(move, true, [move.source]);
       }
       return;
     }
@@ -560,7 +585,14 @@
     }
   }}
 >
-  {@render outline(blocks, [])}
+  {#if blockedDrag}
+    <div aria-hidden="true" class="pointer-events-none sticky top-1/2 z-10 flex h-0 justify-center">
+      <XIcon class="size-14 shrink-0 -translate-y-1/2 text-destructive" />
+    </div>
+  {/if}
+  <div class={blockedDrag ? "opacity-50 blur-[1px] grayscale" : undefined}>
+    {@render outline(blocks, [])}
+  </div>
   {#if dropPreview && dropPreview.move.position !== "inside"}
     <div
       aria-hidden="true"

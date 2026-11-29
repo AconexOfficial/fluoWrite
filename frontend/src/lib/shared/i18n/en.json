@@ -24,6 +24,7 @@
   "manuscript.newText": "New Text",
   "manuscript.newGroup": "New Group",
   "manuscript.bulkExport": "Toggle selection for export",
+  "manuscript.mixedMove": "Selected blocks must share a parent to move together.",
   "manuscript.groupName": "Group name",
   "manuscript.groupSelection": "Group Selection",
   "manuscript.invalidGroupSelection": "Selected blocks do not have the same parent block",
