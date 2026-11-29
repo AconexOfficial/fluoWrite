@@ -109,15 +109,11 @@
     editorKey++;
   }
 
-  async function selectBlock(address: number[], path?: string): Promise<void> {
-    if (path === undefined || path === chapter?.path) {
-      selectedBlocks = [address];
-      return;
-    }
+  async function openText(path: string): Promise<void> {
+    if (path === chapter?.path) return;
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
       await loadChapter(path);
-      selectedBlocks = [address];
       resetPendingChanges();
     });
   }
@@ -466,7 +462,7 @@
           cancelGroup={() => {
             groupDraft = undefined;
           }}
-          select={(address: number[], path?: string) => void selectBlock(address, path)}
+          openText={(path: string) => void openText(path)}
           selectMany={(addresses: number[][]) => {
             selectedBlocks = addresses;
           }}

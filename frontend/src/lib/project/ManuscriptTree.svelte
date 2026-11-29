@@ -13,7 +13,7 @@
     editGroup,
     submitGroup,
     cancelGroup,
-    select,
+    openText,
     selectMany,
     exportChanges,
     setExport,
@@ -26,7 +26,7 @@
     editGroup: (title: string) => void;
     submitGroup: () => void;
     cancelGroup: () => void;
-    select: (address: number[], path?: string) => void;
+    openText: (path: string) => void;
     selectMany: (addresses: number[][]) => void;
     exportChanges: ReadonlyMap<string, boolean>;
     setExport: (path: string, original: boolean, include: boolean) => void;
@@ -36,6 +36,8 @@
   const rowsLocked = $derived(busy || groupDraft !== undefined);
   const selectedKeys = $derived(new Set(selected.map((address) => address.join("."))));
   const visible = $derived(visibleAddresses(blocks, []));
+  const firstVisibleKey = $derived(visible[0]?.join("."));
+  const lastVisibleKey = $derived(visible.at(-1)?.join("."));
   let outlineRoot = $state<HTMLDivElement>();
   let rangeAnchor: string | undefined;
 
@@ -49,7 +51,8 @@
     });
   }
 
-  function activateRow(event: MouseEvent, address: number[], path?: string): void {
+  function activateRow(event: MouseEvent, address: number[]): void {
+    if (event.detail > 1) return;
     const key = address.join(".");
     if (event.shiftKey) {
       const anchor = rangeAnchor ?? selected[0]?.join(".");
@@ -67,7 +70,21 @@
       );
     } else {
       rangeAnchor = undefined;
-      select(address, path);
+      selectMany(
+        selectedKeys.has(key) ? selected.filter((row) => row.join(".") !== key) : [address],
+      );
+    }
+  }
+
+  function clearSelection(): void {
+    rangeAnchor = undefined;
+    selectMany([]);
+  }
+
+  function handlePanelClick(event: MouseEvent): void {
+    if (rowsLocked || !outlineRoot) return;
+    if (event.target === outlineRoot || event.target === outlineRoot.parentElement) {
+      clearSelection();
     }
   }
 
@@ -111,10 +128,7 @@
 
   function handleTreeKey(event: KeyboardEvent): void {
     if (rowsLocked || event.isComposing) return;
-    if (event.key === "Escape") {
-      rangeAnchor = undefined;
-      selectMany([]);
-    }
+    if (event.key === "Escape") clearSelection();
   }
 
   function handleSelectAll(event: KeyboardEvent): void {
@@ -136,7 +150,7 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={handleSelectAll} />
+<svelte:window onkeydowncapture={handleSelectAll} onclick={handlePanelClick} />
 
 {#snippet groupInput()}
   {#if groupDraft}
@@ -181,7 +195,9 @@
         {#if block.type === "group"}
           {@const expanded = !collapsed.has(key)}
           <div
-            class="flex items-center rounded hover:bg-sidebar-accent data-selected:bg-sidebar-accent"
+            class="flex items-center hover:bg-sidebar-accent data-selected:bg-sidebar-accent"
+            class:rounded-t={key === firstVisibleKey}
+            class:rounded-b={key === lastVisibleKey}
             data-selected={isSelected ? "" : undefined}
           >
             <button
@@ -217,7 +233,10 @@
           {/if}
         {:else}
           <div
-            class="flex items-center gap-1 rounded pr-2 pl-7 hover:bg-sidebar-accent data-selected:bg-sidebar-accent"
+            class="flex items-center gap-1 pr-2 pl-7 hover:bg-sidebar-accent data-selected:bg-sidebar-accent data-open:ring-1 data-open:ring-sidebar-ring data-open:ring-inset"
+            class:rounded-t={key === firstVisibleKey}
+            class:rounded-b={key === lastVisibleKey}
+            data-open={activePath === block.path ? "" : undefined}
             data-selected={isSelected ? "" : undefined}
           >
             <button
@@ -228,9 +247,18 @@
               title={block.path}
               class="min-w-0 flex-1 truncate rounded py-1 text-left text-sm aria-current:font-semibold"
               onclick={(event) => {
-                activateRow(event, address, block.path);
+                activateRow(event, address);
               }}
-              onkeydown={handleTreeKey}
+              ondblclick={(event) => {
+                if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openText(block.path);
+              }}
+              onkeydown={(event) => {
+                handleTreeKey(event);
+                if (event.key === "Enter" && !rowsLocked && !event.isComposing) {
+                  event.preventDefault();
+                  openText(block.path);
+                }
+              }}
             >
               {chapterName(block.path)}
             </button>
@@ -256,6 +284,6 @@
   </ul>
 {/snippet}
 
-<div bind:this={outlineRoot}>
+<div class="min-h-full" bind:this={outlineRoot}>
   {@render outline(blocks, [])}
 </div>
