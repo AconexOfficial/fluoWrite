@@ -3,6 +3,7 @@
   import CircleXIcon from "@lucide/svelte/icons/circle-x";
   import InfoIcon from "@lucide/svelte/icons/info";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
+  import type { StatusCategory } from "./status-category";
 
   const categories = {
     success: { icon: CheckIcon, color: "text-green-700 dark:text-green-400" },
@@ -11,7 +12,7 @@
     info: { icon: InfoIcon, color: "text-blue-700 dark:text-blue-400" },
   };
 
-  let { category, text }: { category: keyof typeof categories; text?: string } = $props();
+  let { category, text }: { category: StatusCategory; text?: string } = $props();
   const style = $derived(categories[category]);
   const Icon = $derived(style.icon);
 </script>
