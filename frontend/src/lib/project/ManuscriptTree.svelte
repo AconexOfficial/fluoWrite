@@ -70,9 +70,7 @@
       );
     } else {
       rangeAnchor = undefined;
-      selectMany(
-        selectedKeys.has(key) ? selected.filter((row) => row.join(".") !== key) : [address],
-      );
+      selectMany(selected.length === 1 && selectedKeys.has(key) ? [] : [address]);
     }
   }
 
