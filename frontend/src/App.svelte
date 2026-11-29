@@ -49,6 +49,7 @@
     deserializeManifest,
     firstChapter,
     nextBlockAddress,
+    type ManuscriptBlock,
     type ProjectManifest,
   } from "$lib/project/manuscript";
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
@@ -72,6 +73,28 @@
     revealInsertion: (address: readonly number[]) => void;
   }>();
   const exportChanges = new SvelteMap<string, boolean>();
+  const exportTargets = $derived.by(() => {
+    const targets = new SvelteMap<string, boolean>();
+    function collect(block: ManuscriptBlock): void {
+      if (block.type === "markdown") targets.set(block.path, block.export);
+      else block.children.forEach(collect);
+    }
+    if (project) {
+      for (const address of selectedBlocks) {
+        const block = blockAt(project.manuscript, address);
+        if (block) collect(block);
+      }
+    }
+    return targets;
+  });
+  const includedCount = $derived.by(() => {
+    let count = 0;
+    for (const [path, original] of exportTargets) {
+      if (exportChanges.get(path) ?? original) count++;
+    }
+    return count;
+  });
+  const allIncluded = $derived(exportTargets.size > 0 && includedCount === exportTargets.size);
   let decide = $state<((decision: SaveDecision) => void) | undefined>();
   let saveFailed = $state(false);
   let editorKey = $state(0);
@@ -201,6 +224,16 @@
   function resetPendingChanges(): void {
     exportChanges.clear();
     saveFailed = false;
+  }
+
+  function setExport(path: string, original: boolean, include: boolean): void {
+    if (include === original) exportChanges.delete(path);
+    else exportChanges.set(path, include);
+  }
+
+  function toggleBulkExport(): void {
+    const include = !allIncluded;
+    for (const [path, original] of exportTargets) setExport(path, original, include);
   }
 
   async function persistProject(): Promise<void> {
@@ -403,6 +436,16 @@
         addText={() => void addBlock("markdown")}
         {startGroup}
       />
+      <input
+        type="checkbox"
+        class="ml-2 shrink-0"
+        title={localization.t("manuscript.bulkExport")}
+        aria-label={localization.t("manuscript.bulkExport")}
+        disabled={projectBusy || groupDraft !== undefined || exportTargets.size === 0}
+        checked={allIncluded}
+        indeterminate={includedCount > 0 && !allIncluded}
+        onchange={toggleBulkExport}
+      />
     {/if}
   {/snippet}
 
@@ -428,10 +471,7 @@
             selectedBlocks = addresses;
           }}
           {exportChanges}
-          setExport={(path: string, original: boolean, include: boolean) => {
-            if (include === original) exportChanges.delete(path);
-            else exportChanges.set(path, include);
-          }}
+          {setExport}
         />
       {/key}
     {/if}

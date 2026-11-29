@@ -1,7 +1,7 @@
 <script lang="ts">
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-  import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import { blockAt, chapterName, type ManuscriptBlock } from "./manuscript";
+  import { SvelteSet } from "svelte/reactivity";
+  import { chapterName, type ManuscriptBlock } from "./manuscript";
   import { localization } from "$lib/shared/i18n/localization.svelte";
 
   let {
@@ -36,32 +36,8 @@
   const rowsLocked = $derived(busy || groupDraft !== undefined);
   const selectedKeys = $derived(new Set(selected.map((address) => address.join("."))));
   const visible = $derived(visibleAddresses(blocks, []));
-  const exportTargets = $derived.by(() => {
-    const targets = new SvelteMap<string, boolean>();
-    function collect(block: ManuscriptBlock): void {
-      if (block.type === "markdown") targets.set(block.path, block.export);
-      else block.children.forEach(collect);
-    }
-    for (const address of selected) {
-      const block = blockAt(blocks, address);
-      if (block) collect(block);
-    }
-    return targets;
-  });
-  const includedCount = $derived.by(() => {
-    let count = 0;
-    for (const [path, original] of exportTargets) {
-      if (exportChanges.get(path) ?? original) count++;
-    }
-    return count;
-  });
-  const allIncluded = $derived(exportTargets.size > 0 && includedCount === exportTargets.size);
+  let outlineRoot = $state<HTMLDivElement>();
   let rangeAnchor: string | undefined;
-
-  function toggleBulkExport(): void {
-    const include = !allIncluded;
-    for (const [path, original] of exportTargets) setExport(path, original, include);
-  }
 
   function visibleAddresses(children: ManuscriptBlock[], parent: number[]): number[][] {
     return children.flatMap((block, index) => {
@@ -139,13 +115,28 @@
       rangeAnchor = undefined;
       selectMany([]);
     }
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "a") {
-      event.preventDefault();
-      rangeAnchor = undefined;
-      selectMany(visible);
-    }
+  }
+
+  function handleSelectAll(event: KeyboardEvent): void {
+    if (
+      rowsLocked ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.key.toLowerCase() !== "a"
+    )
+      return;
+    const panel = outlineRoot?.closest("aside");
+    if (!panel?.matches(":hover, :focus-within")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    rangeAnchor = undefined;
+    selectMany(visible);
   }
 </script>
+
+<svelte:window onkeydowncapture={handleSelectAll} />
 
 {#snippet groupInput()}
   {#if groupDraft}
@@ -178,7 +169,7 @@
 
 {#snippet outline(children: ManuscriptBlock[], parent: number[])}
   {@const draftKey = groupDraft?.address.join(".")}
-  <ul class="space-y-0.5">
+  <ul>
     {#each children as block, index (block.type === "markdown" ? block.path : index)}
       {@const address = [...parent, index]}
       {@const key = address.join(".")}
@@ -265,16 +256,6 @@
   </ul>
 {/snippet}
 
-<div class="mb-1 flex justify-end px-2">
-  <input
-    type="checkbox"
-    title={localization.t("manuscript.bulkExport")}
-    aria-label={localization.t("manuscript.bulkExport")}
-    disabled={rowsLocked || exportTargets.size === 0}
-    checked={allIncluded}
-    indeterminate={includedCount > 0 && !allIncluded}
-    onkeydown={handleTreeKey}
-    onchange={toggleBulkExport}
-  />
+<div bind:this={outlineRoot}>
+  {@render outline(blocks, [])}
 </div>
-{@render outline(blocks, [])}
