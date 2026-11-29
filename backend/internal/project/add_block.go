@@ -75,7 +75,10 @@ func (project *Project) addBlockWithWriter(
 func (project *Project) createBlock(ctx context.Context, request BlockCreation) (Block, error) {
 	title := strings.TrimSpace(request.Title)
 	switch {
-	case request.Type == GroupBlock && title != "" && len(title) <= maxManifestBytes:
+	case request.Type == GroupBlock && len(title) <= maxManifestBytes:
+		if title == "" {
+			title = defaultGroupTitle(project.manifest.Manuscript)
+		}
 		return Block{Type: GroupBlock, Title: title}, nil
 	case request.Type == MarkdownBlock && title == "":
 		name, err := project.createText(ctx)
@@ -83,6 +86,39 @@ func (project *Project) createBlock(ctx context.Context, request BlockCreation) 
 	default:
 		return Block{}, fmt.Errorf("%w: invalid new manuscript block", errInvalidManifest)
 	}
+}
+
+func defaultGroupTitle(blocks []Block) string {
+	titles := make(map[string]struct{})
+	collectGroupTitles(blocks, titles, maxTreeDepth)
+	for number := 1; number <= len(titles); number++ {
+		title := numberedGroupTitle(number)
+		if _, used := titles[title]; !used {
+			return title
+		}
+	}
+
+	return numberedGroupTitle(len(titles) + 1)
+}
+
+func collectGroupTitles(blocks []Block, titles map[string]struct{}, remainingDepth int) {
+	if remainingDepth == 0 {
+		return
+	}
+	for _, block := range blocks {
+		if block.Type == GroupBlock {
+			titles[block.Title] = struct{}{}
+			collectGroupTitles(block.Children, titles, remainingDepth-1)
+		}
+	}
+}
+
+func numberedGroupTitle(number int) string {
+	if number == 1 {
+		return "Group"
+	}
+
+	return fmt.Sprintf("Group %d", number)
 }
 
 func (request BlockCreation) insertionPoint(blocks *[]Block) (*[]Block, []int, error) {

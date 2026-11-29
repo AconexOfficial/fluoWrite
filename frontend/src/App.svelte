@@ -147,8 +147,7 @@
       await addBlock("group");
       return;
     }
-    const title = groupDraft?.title.trim();
-    if (!title) return;
+    const title = groupDraft?.title.trim() ?? "";
     const addresses = $state.snapshot(selectedBlocks);
     await runProjectOperation(async () => {
       const grouped = await GroupManuscriptBlocks({ title, addresses });
@@ -162,7 +161,7 @@
 
   async function addBlock(type: "group" | "markdown"): Promise<void> {
     const title = type === "group" ? groupDraft?.title.trim() : undefined;
-    if (!project || (type === "group" && !title)) return;
+    if (!project || (type === "group" && !groupDraft)) return;
     const request: BlockCreation = {
       type,
       ...(title ? { title } : {}),
@@ -465,7 +464,7 @@
     {#if layout.activeRailId === "manuscript" && project}
       <ManuscriptAddMenu
         disabled={projectBusy || groupDraft !== undefined}
-        {multipleSelected}
+        primaryGroups={(grouping?.indices.length ?? 0) > 1}
         hasSelection={selectedBlocks.length > 0}
         canGroup={grouping !== undefined}
         addText={() => void addBlock("markdown")}

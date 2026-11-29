@@ -208,7 +208,7 @@
         }
         if (event.key === "Enter") {
           event.preventDefault();
-          if (groupDraft.title.trim()) submitGroup();
+          submitGroup();
         }
       }}
     />

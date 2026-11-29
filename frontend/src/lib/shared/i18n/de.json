@@ -26,7 +26,7 @@
   "manuscript.bulkExport": "Exportstatus der Auswahl umschalten",
   "manuscript.groupName": "Gruppenname",
   "manuscript.groupSelection": "Auswahl gruppieren",
-  "manuscript.invalidGroupSelection": "Wähle Blöcke innerhalb derselben Gruppe oder auf der obersten Ebene.",
+  "manuscript.invalidGroupSelection": "Die ausgewählten Blöcke haben nicht denselben übergeordneten Block",
   "manuscript.toggleGroup": "{{group}} ein- oder ausklappen",
   "common.close": "Schließen",
   "command.title": "Befehlspalette",

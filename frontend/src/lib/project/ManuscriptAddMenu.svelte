@@ -8,7 +8,7 @@
 
   let {
     disabled,
-    multipleSelected,
+    primaryGroups,
     hasSelection,
     canGroup,
     addText,
@@ -16,7 +16,7 @@
     startGrouping,
   }: {
     disabled: boolean;
-    multipleSelected: boolean;
+    primaryGroups: boolean;
     hasSelection: boolean;
     canGroup: boolean;
     addText: () => void;
@@ -28,7 +28,6 @@
   const groupHintId = $props.id();
   const menuItem = "cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent";
   const textLabel = $derived(localization.t("manuscript.newText"));
-  const primaryGroups = $derived(multipleSelected && canGroup);
   const groupLabel = $derived(localization.t("manuscript.groupSelection"));
   const groupHint = $derived(localization.t("manuscript.invalidGroupSelection"));
 </script>
@@ -67,7 +66,7 @@
           openingGroup = false;
         }}
       >
-        <DropdownMenu.Item class={menuItem} onSelect={addText}>
+        <DropdownMenu.Item class={[menuItem, !primaryGroups && "font-bold"]} onSelect={addText}>
           {textLabel}
         </DropdownMenu.Item>
         {#if hasSelection}
@@ -85,6 +84,7 @@
               <div
                 {...props}
                 class="{menuItem} group relative aria-disabled:text-muted-foreground"
+                class:font-bold={primaryGroups}
                 aria-label={groupLabel}
                 aria-disabled={!canGroup}
                 aria-describedby={canGroup ? undefined : groupHintId}

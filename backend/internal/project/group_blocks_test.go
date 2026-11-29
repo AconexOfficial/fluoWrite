@@ -78,3 +78,19 @@ func TestGroupBlocksWrapsSingleBlockAtRoot(t *testing.T) {
 		t.Fatalf("unexpected root grouping: %+v", wrapped)
 	}
 }
+
+func TestUnnamedGroupsShareDefaultNumbering(t *testing.T) {
+	book, folder := newBlockFixture(t)
+	addBlockForTest(t, book, project.BlockCreation{Type: project.GroupBlock}, []int{1})
+	addBlockForTest(t, book, project.BlockCreation{Type: project.GroupBlock, Anchor: []int{1}}, []int{1, 0})
+	request := project.BlockGrouping{Title: "  ", Addresses: [][]int{{0}}}
+	_, err := book.GroupBlocks(t.Context(), request, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := openFixture(t, folder).Manifest().Manuscript
+	titles := []string{blocks[1].Title, blocks[1].Children[0].Title, blocks[0].Title}
+	if !slices.Equal(titles, []string{"Group", "Group 2", "Group 3"}) {
+		t.Fatalf("unexpected default names: %v", titles)
+	}
+}

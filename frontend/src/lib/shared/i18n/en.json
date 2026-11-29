@@ -26,7 +26,7 @@
   "manuscript.bulkExport": "Toggle selection for export",
   "manuscript.groupName": "Group name",
   "manuscript.groupSelection": "Group Selection",
-  "manuscript.invalidGroupSelection": "Select blocks under the same parent.",
+  "manuscript.invalidGroupSelection": "Selected blocks do not have the same parent block",
   "manuscript.toggleGroup": "Toggle {{group}}",
   "common.close": "Close",
   "command.title": "Command Palette",
