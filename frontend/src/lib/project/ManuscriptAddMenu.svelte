@@ -2,8 +2,8 @@
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import GroupIcon from "@lucide/svelte/icons/group";
   import PlusIcon from "@lucide/svelte/icons/plus";
-  import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import { DropdownMenu } from "bits-ui";
+  import StatusMessage from "$lib/components/StatusMessage.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
 
   let {
@@ -84,7 +84,7 @@
             {#snippet child({ props })}
               <div
                 {...props}
-                class="{menuItem} group aria-disabled:text-muted-foreground"
+                class="{menuItem} group relative aria-disabled:text-muted-foreground"
                 aria-label={groupLabel}
                 aria-disabled={!canGroup}
                 aria-describedby={canGroup ? undefined : groupHintId}
@@ -92,16 +92,19 @@
                 <span class="flex items-center gap-2">
                   {groupLabel}
                   {#if !canGroup}
-                    <TriangleAlertIcon class="size-4" aria-hidden="true" />
+                    <StatusMessage category="info" />
                   {/if}
                 </span>
                 {#if !canGroup}
-                  <span
+                  <div
                     id={groupHintId}
-                    class="sr-only max-w-52 text-xs group-hover:not-sr-only group-focus:not-sr-only"
+                    role="tooltip"
+                    class="invisible absolute top-0 left-full z-10 w-max max-w-52 pl-1 text-xs group-hover:visible group-focus:visible"
                   >
-                    {groupHint}
-                  </span>
+                    <div class="rounded-md border bg-popover px-2 py-1.5 shadow-md">
+                      <StatusMessage category="info" text={groupHint} />
+                    </div>
+                  </div>
                 {/if}
               </div>
             {/snippet}
