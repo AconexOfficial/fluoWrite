@@ -50,6 +50,7 @@
     deserializeManifest,
     firstChapter,
     groupSpan,
+    insertionAnchorFor,
     nextBlockAddress,
     type GroupDraft,
     type GroupSpan,
@@ -70,7 +71,8 @@
   let activeFolder = $state<string>();
   let chapter = $state<ChapterDraft>();
   let selectedBlocks = $state<number[][]>([]);
-  const insertionAnchor = $derived(selectedBlocks.length === 1 ? selectedBlocks[0] : undefined);
+  const insertionAnchor = $derived(insertionAnchorFor(selectedBlocks));
+  const multipleSelected = $derived(selectedBlocks.length > 1);
   const grouping = $derived(groupSpan(selectedBlocks));
   let groupDraft = $state<GroupDraft>();
   let tree = $state<{
@@ -126,7 +128,10 @@
 
   function startGroup(): void {
     if (!project || projectBusy || groupDraft) return;
-    groupDraft = { address: nextBlockAddress(project.manuscript, insertionAnchor), title: "" };
+    groupDraft = {
+      address: nextBlockAddress(project.manuscript, insertionAnchor, multipleSelected),
+      title: "",
+    };
     tree?.expandParent(groupDraft.address);
   }
 
@@ -149,7 +154,7 @@
       const grouped = await GroupManuscriptBlocks({ title, addresses });
       if (!grouped.address?.length) throw new Error("Missing manuscript Group address");
       project = deserializeManifest(grouped.manifest);
-      tree?.revealGrouping({ address: grouped.address, count: span.count });
+      tree?.revealGrouping({ address: grouped.address, indices: span.indices });
       selectedBlocks = [grouped.address];
       groupDraft = undefined;
     });
@@ -162,6 +167,7 @@
       type,
       ...(title ? { title } : {}),
       ...(insertionAnchor ? { anchor: $state.snapshot(insertionAnchor) } : {}),
+      ...(multipleSelected ? { after: true } : {}),
     };
     await runProjectOperation(async () => {
       if (type === "markdown" && !(await allowTransition())) return;
@@ -459,7 +465,7 @@
     {#if layout.activeRailId === "manuscript" && project}
       <ManuscriptAddMenu
         disabled={projectBusy || groupDraft !== undefined}
-        addAtRoot={selectedBlocks.length > 1}
+        {multipleSelected}
         hasSelection={selectedBlocks.length > 0}
         canGroup={grouping !== undefined}
         addText={() => void addBlock("markdown")}

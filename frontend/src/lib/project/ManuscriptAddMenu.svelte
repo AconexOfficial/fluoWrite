@@ -8,7 +8,7 @@
 
   let {
     disabled,
-    addAtRoot,
+    multipleSelected,
     hasSelection,
     canGroup,
     addText,
@@ -16,7 +16,7 @@
     startGrouping,
   }: {
     disabled: boolean;
-    addAtRoot: boolean;
+    multipleSelected: boolean;
     hasSelection: boolean;
     canGroup: boolean;
     addText: () => void;
@@ -27,10 +27,8 @@
   let openingGroup = false;
   const groupHintId = $props.id();
   const menuItem = "cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent";
-  const textLabel = $derived(
-    localization.t(addAtRoot ? "manuscript.newRootText" : "manuscript.newText"),
-  );
-  const primaryGroups = $derived(addAtRoot && canGroup);
+  const textLabel = $derived(localization.t("manuscript.newText"));
+  const primaryGroups = $derived(multipleSelected && canGroup);
   const groupLabel = $derived(localization.t("manuscript.groupSelection"));
   const groupHint = $derived(localization.t("manuscript.invalidGroupSelection"));
 </script>
@@ -116,7 +114,7 @@
             startGroup();
           }}
         >
-          {localization.t(addAtRoot ? "manuscript.newRootGroup" : "manuscript.newGroup")}
+          {localization.t("manuscript.newGroup")}
         </DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>

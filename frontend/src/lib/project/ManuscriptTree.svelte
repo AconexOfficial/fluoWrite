@@ -125,7 +125,7 @@
     expandParent(address);
   }
 
-  export function revealGrouping({ address, count }: GroupSpan): void {
+  export function revealGrouping({ address, indices }: GroupSpan): void {
     rangeAnchor = undefined;
     const parent = address.slice(0, -1);
     const start = address.at(-1) ?? 0;
@@ -136,10 +136,11 @@
       if (index === undefined || index < start) continue;
       if (!parent.every((part, depth) => current[depth] === part)) continue;
       collapsed.delete(key);
-      if (index < start + count) {
-        shifted.push([...address, index - start, ...current.slice(address.length)].join("."));
+      const offset = indices.findIndex((selectedIndex) => selectedIndex >= index);
+      if (offset !== -1 && indices[offset] === index) {
+        shifted.push([...address, offset, ...current.slice(address.length)].join("."));
       } else {
-        current[parent.length] = index - count + 1;
+        current[parent.length] = index - (offset === -1 ? indices.length : offset) + 1;
         shifted.push(current.join("."));
       }
     }
@@ -219,17 +220,21 @@
   {@const span = groupDraft?.span}
   {@const start =
     span?.address.slice(0, -1).join(".") === parent.join(".") ? span.address.at(-1) : undefined}
+  {@const groupedIndices = new Set(start === undefined ? [] : span?.indices)}
   <ul>
     {#each children as block, index (block.type === "markdown" ? block.path : index)}
       {@const address = [...parent, index]}
       {@const key = address.join(".")}
-      {#if span && start !== undefined && index >= start && index < start + span.count}
+      {#if span && groupedIndices.has(index)}
         {#if index === start}
           <li>
             {@render groupInput()}
             <ul class="ml-3 border-l border-sidebar-border pl-2">
-              {#each children.slice(start, start + span.count) as child, offset (offset)}
-                {@render row(child, [...parent, start + offset])}
+              {#each span.indices as childIndex (childIndex)}
+                {@const child = children[childIndex]}
+                {#if child}
+                  {@render row(child, [...parent, childIndex])}
+                {/if}
               {/each}
             </ul>
           </li>

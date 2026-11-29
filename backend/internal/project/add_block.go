@@ -14,10 +14,12 @@ import (
 
 // BlockCreation requests a block at the root, inside the selected group, or after the selected text.
 // Anchor is the zero-based address of the selected block; an empty anchor targets the root.
+// After inserts a sibling even when the anchor is a Group.
 type BlockCreation struct {
 	Type   string `json:"type"`
 	Title  string `json:"title,omitempty"`
 	Anchor []int  `json:"anchor,omitempty"`
+	After  bool   `json:"after,omitempty"`
 }
 
 // BlockAddition returns the saved manifest and the address of the new block.
@@ -39,7 +41,7 @@ func (project *Project) addBlockWithWriter(
 
 	next := project.manifest
 	next.Manuscript = cloneBlocks(next.Manuscript)
-	siblings, address, err := insertionPoint(&next.Manuscript, request.Anchor)
+	siblings, address, err := request.insertionPoint(&next.Manuscript)
 	if err != nil {
 		return BlockAddition{}, err
 	}
@@ -81,6 +83,20 @@ func (project *Project) createBlock(ctx context.Context, request BlockCreation) 
 	default:
 		return Block{}, fmt.Errorf("%w: invalid new manuscript block", errInvalidManifest)
 	}
+}
+
+func (request BlockCreation) insertionPoint(blocks *[]Block) (*[]Block, []int, error) {
+	if !request.After {
+		return insertionPoint(blocks, request.Anchor)
+	}
+	siblings, err := siblingsAt(blocks, request.Anchor)
+	if err != nil {
+		return nil, nil, err
+	}
+	address := slices.Clone(request.Anchor)
+	address[len(address)-1]++
+
+	return siblings, address, nil
 }
 
 func insertionPoint(siblings *[]Block, anchor []int) (*[]Block, []int, error) {

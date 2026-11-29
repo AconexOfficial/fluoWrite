@@ -13,7 +13,7 @@ type BlockGrouping struct {
 	Addresses [][]int `json:"addresses"`
 }
 
-// GroupBlocks wraps adjacent selected siblings, counting selected subtrees only once.
+// GroupBlocks wraps selected siblings at the first selected position, counting subtrees only once.
 func (project *Project) GroupBlocks(ctx context.Context, request BlockGrouping, now time.Time) (BlockAddition, error) {
 	project.mutex.Lock()
 	defer project.mutex.Unlock()
@@ -28,8 +28,7 @@ func (project *Project) GroupBlocks(ctx context.Context, request BlockGrouping, 
 	if err != nil {
 		return BlockAddition{}, err
 	}
-	group.Children = slices.Clone((*span.siblings)[span.start:span.end])
-	*span.siblings = slices.Replace(*span.siblings, span.start, span.end, group)
+	span.wrap(group)
 	next.LastSaved = now.UTC()
 	err = project.saveOutline(ctx, next, atomicWrite)
 	if err != nil {
@@ -42,9 +41,31 @@ func (project *Project) GroupBlocks(ctx context.Context, request BlockGrouping, 
 }
 
 type groupSpan struct {
-	siblings   *[]Block
-	address    []int
-	start, end int
+	siblings *[]Block
+	address  []int
+	indices  []int
+}
+
+func (span *groupSpan) wrap(group Block) {
+	siblings := *span.siblings
+	group.Children = make([]Block, 0, len(span.indices))
+	for _, index := range span.indices {
+		group.Children = append(group.Children, siblings[index])
+	}
+	first := span.indices[0]
+	siblings[first] = group
+	// Retain the unselected runs between the original selected positions.
+	end := len(siblings)
+	remaining := make([]Block, 0, end-len(span.indices)+1)
+	remaining = append(remaining, siblings[:first+1]...)
+	for i, index := range span.indices {
+		next := end
+		if i+1 < len(span.indices) {
+			next = span.indices[i+1]
+		}
+		remaining = append(remaining, siblings[index+1:next]...)
+	}
+	*span.siblings = remaining
 }
 
 func groupingSpan(blocks *[]Block, addresses [][]int) (groupSpan, error) {
@@ -59,7 +80,7 @@ func groupingSpan(blocks *[]Block, addresses [][]int) (groupSpan, error) {
 		return groupSpan{}, err
 	}
 	start := first[len(first)-1]
-	span := groupSpan{siblings: siblings, address: first, start: start, end: start + 1}
+	span := groupSpan{siblings: siblings, address: first, indices: []int{start}}
 	previous := first
 	for _, address := range ordered[1:] {
 		previous, err = span.extend(blocks, previous, address)
@@ -79,10 +100,10 @@ func (span *groupSpan) extend(blocks *[]Block, previous, address []int) ([]int, 
 	if slices.Equal(previous, address[:min(len(previous), len(address))]) {
 		return previous, nil
 	}
-	if siblings != span.siblings || address[len(address)-1] != span.end {
-		return nil, fmt.Errorf("%w: select adjacent blocks under the same parent", errInvalidManifest)
+	if siblings != span.siblings {
+		return nil, fmt.Errorf("%w: select blocks under the same parent", errInvalidManifest)
 	}
-	span.end++
+	span.indices = append(span.indices, address[len(address)-1])
 
 	return address, nil
 }

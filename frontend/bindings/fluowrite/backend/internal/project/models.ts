@@ -23,11 +23,13 @@ export interface BlockAddition {
 /**
  * BlockCreation requests a block at the root, inside the selected group, or after the selected text.
  * Anchor is the zero-based address of the selected block; an empty anchor targets the root.
+ * After inserts a sibling even when the anchor is a Group.
  */
 export interface BlockCreation {
     "type": string;
     "title"?: string;
     "anchor"?: number[] | null;
+    "after"?: boolean;
 }
 
 /**

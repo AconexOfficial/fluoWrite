@@ -52,6 +52,17 @@ func TestAddBlockDoesNotOverwriteUnlistedText(t *testing.T) {
 	}
 }
 
+func TestAddBlockAfterNestedGroup(t *testing.T) {
+	book, _ := newBlockFixture(t)
+	addBlockForTest(t, book, project.BlockCreation{Type: project.GroupBlock, Title: "Outer"}, []int{1})
+	nested := project.BlockCreation{Type: project.GroupBlock, Title: "Nested", Anchor: []int{1}}
+	addBlockForTest(t, book, nested, []int{1, 0})
+	request := project.BlockCreation{Type: project.MarkdownBlock, Anchor: []int{1, 0}, After: true}
+	addBlockForTest(t, book, request, []int{1, 1})
+	request = project.BlockCreation{Type: project.GroupBlock, Title: "After", Anchor: []int{1, 0}, After: true}
+	addBlockForTest(t, book, request, []int{1, 1})
+}
+
 func TestAddBlockRollsBackWhenManifestWriteFails(t *testing.T) {
 	book, folder := newBlockFixture(t)
 	rejectWrite := func(*os.Root, string, []byte, fs.FileMode) error { return fs.ErrPermission }

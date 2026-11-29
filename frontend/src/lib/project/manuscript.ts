@@ -52,17 +52,18 @@ export function blockAt(
 export function nextBlockAddress(
   blocks: readonly ManuscriptBlock[],
   selected: readonly number[] | undefined,
+  after = false,
 ): number[] {
   if (!selected?.length) return [blocks.length];
   const block = blockAt(blocks, selected);
-  if (block?.type === "group") return [...selected, block.children.length];
+  if (!after && block?.type === "group") return [...selected, block.children.length];
   const index = selected.at(-1) ?? 0;
   return [...selected.slice(0, -1), index + 1];
 }
 
 export interface GroupSpan {
   address: number[];
-  count: number;
+  indices: number[];
 }
 
 export interface GroupDraft {
@@ -71,7 +72,7 @@ export interface GroupDraft {
   span?: GroupSpan;
 }
 
-/** Finds the consecutive sibling span covered by the selection, ignoring covered descendants. */
+/** Finds the selected siblings in reading order, ignoring covered descendants. */
 export function groupSpan(selected: readonly number[][]): GroupSpan | undefined {
   const keys = new Set(selected.map((address) => address.join(".")));
   const roots = selected.filter(
@@ -83,11 +84,18 @@ export function groupSpan(selected: readonly number[][]): GroupSpan | undefined 
   const start = address?.at(-1);
   if (start === undefined || address === undefined) return undefined;
   const parent = address.slice(0, -1);
-  const adjacent = roots.every(
-    (row, offset) =>
-      row.length === address.length &&
-      row.at(-1) === start + offset &&
-      parent.every((index, depth) => row[depth] === index),
+  const siblings = roots.every(
+    (row) => row.length === address.length && parent.every((index, depth) => row[depth] === index),
   );
-  return adjacent ? { address, count: roots.length } : undefined;
+  return siblings ? { address, indices: roots.map((row) => row.at(-1) ?? start) } : undefined;
+}
+
+/** Returns the last selected address in reading order at the shallowest selected depth. */
+export function insertionAnchorFor(selected: readonly number[][]): number[] | undefined {
+  return selected.reduce<number[] | undefined>((anchor, row) => {
+    if (!anchor || row.length < anchor.length) return row;
+    if (row.length > anchor.length) return anchor;
+    const depth = row.findIndex((index, level) => index !== anchor[level]);
+    return depth !== -1 && (row[depth] ?? 0) > (anchor[depth] ?? 0) ? row : anchor;
+  }, undefined);
 }
