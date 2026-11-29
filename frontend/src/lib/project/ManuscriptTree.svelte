@@ -14,24 +14,61 @@
     submitGroup,
     cancelGroup,
     select,
+    selectMany,
     exportChanges,
     setExport,
   }: {
     blocks: ManuscriptBlock[];
-    selected: readonly number[] | undefined;
+    selected: number[][];
     activePath: string | undefined;
     busy: boolean;
     groupDraft: { address: number[]; title: string } | undefined;
     editGroup: (title: string) => void;
     submitGroup: () => void;
     cancelGroup: () => void;
-    select: (address: number[] | undefined, path?: string) => void;
+    select: (address: number[], path?: string) => void;
+    selectMany: (addresses: number[][]) => void;
     exportChanges: ReadonlyMap<string, boolean>;
     setExport: (path: string, original: boolean, include: boolean) => void;
   } = $props();
 
   const collapsed = new SvelteSet<string>();
   const rowsLocked = $derived(busy || groupDraft !== undefined);
+  const selectedKeys = $derived(new Set(selected.map((address) => address.join("."))));
+  const visible = $derived(visibleAddresses(blocks, []));
+  let rangeAnchor: string | undefined;
+
+  function visibleAddresses(children: ManuscriptBlock[], parent: number[]): number[][] {
+    return children.flatMap((block, index) => {
+      const address = [...parent, index];
+      if (block.type === "group" && !collapsed.has(address.join("."))) {
+        return [address, ...visibleAddresses(block.children, address)];
+      }
+      return [address];
+    });
+  }
+
+  function activateRow(event: MouseEvent, address: number[], path?: string): void {
+    const key = address.join(".");
+    if (event.shiftKey) {
+      const anchor = rangeAnchor ?? selected[0]?.join(".");
+      const start = visible.findIndex((row) => row.join(".") === anchor);
+      const end = visible.findIndex((row) => row.join(".") === key);
+      const from = start === -1 ? end : start;
+      rangeAnchor = visible[from]?.join(".");
+      selectMany(visible.slice(Math.min(from, end), Math.max(from, end) + 1));
+    } else if (event.ctrlKey || event.metaKey) {
+      rangeAnchor = key;
+      selectMany(
+        selectedKeys.has(key)
+          ? selected.filter((row) => row.join(".") !== key)
+          : [...selected, address],
+      );
+    } else {
+      rangeAnchor = undefined;
+      select(address, path);
+    }
+  }
 
   export function expandParent(address: readonly number[]): void {
     for (let depth = 1; depth < address.length; depth++) {
@@ -40,6 +77,7 @@
   }
 
   export function revealInsertion(address: readonly number[]): void {
+    rangeAnchor = undefined;
     const parent = address.slice(0, -1);
     const insertedIndex = address.at(-1) ?? 0;
     const shifted: string[] = [];
@@ -68,11 +106,19 @@
       return;
     }
     collapsed.add(key);
-    if (selected?.join(".").startsWith(`${key}.`)) select(undefined);
   }
 
-  function clearSelection(event: KeyboardEvent): void {
-    if (event.key === "Escape") select(undefined);
+  function handleTreeKey(event: KeyboardEvent): void {
+    if (rowsLocked || event.isComposing) return;
+    if (event.key === "Escape") {
+      rangeAnchor = undefined;
+      selectMany([]);
+    }
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "a") {
+      event.preventDefault();
+      rangeAnchor = undefined;
+      selectMany(visible);
+    }
   }
 </script>
 
@@ -111,7 +157,7 @@
     {#each children as block, index (block.type === "markdown" ? block.path : index)}
       {@const address = [...parent, index]}
       {@const key = address.join(".")}
-      {@const isSelected = selected?.join(".") === key}
+      {@const isSelected = selectedKeys.has(key)}
       {#if draftKey === key}
         {@render groupInput()}
       {/if}
@@ -131,7 +177,7 @@
               onclick={() => {
                 toggleGroup(key, expanded);
               }}
-              onkeydown={clearSelection}
+              onkeydown={handleTreeKey}
             >
               <ChevronRightIcon class="size-4 group-aria-expanded:rotate-90" />
             </button>
@@ -140,10 +186,10 @@
               disabled={rowsLocked}
               aria-pressed={isSelected}
               class="min-w-0 flex-1 truncate rounded py-1 pr-2 text-left text-sm"
-              onclick={() => {
-                select(address);
+              onclick={(event) => {
+                activateRow(event, address);
               }}
-              onkeydown={clearSelection}
+              onkeydown={handleTreeKey}
             >
               {block.title}
             </button>
@@ -165,10 +211,10 @@
               aria-pressed={isSelected}
               title={block.path}
               class="min-w-0 flex-1 truncate rounded py-1 text-left text-sm aria-current:font-semibold"
-              onclick={() => {
-                select(address, block.path);
+              onclick={(event) => {
+                activateRow(event, address, block.path);
               }}
-              onkeydown={clearSelection}
+              onkeydown={handleTreeKey}
             >
               {chapterName(block.path)}
             </button>
@@ -179,7 +225,7 @@
               aria-label={localization.t("project.export", { chapter: chapterName(block.path) })}
               disabled={rowsLocked}
               checked={exportChanges.get(block.path) ?? block.export}
-              onkeydown={clearSelection}
+              onkeydown={handleTreeKey}
               onchange={(event) => {
                 setExport(block.path, block.export, event.currentTarget.checked);
               }}

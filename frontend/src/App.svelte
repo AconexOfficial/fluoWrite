@@ -64,7 +64,8 @@
   let availableProjects = $state<LibraryEntry[]>();
   let activeFolder = $state<string>();
   let chapter = $state<ChapterDraft>();
-  let selectedBlock = $state<number[]>();
+  let selectedBlocks = $state<number[][]>([]);
+  const insertionAnchor = $derived(selectedBlocks.length === 1 ? selectedBlocks[0] : undefined);
   let groupDraft = $state<{ address: number[]; title: string }>();
   let tree = $state<{
     expandParent: (address: readonly number[]) => void;
@@ -85,22 +86,22 @@
     editorKey++;
   }
 
-  async function selectBlock(address: number[] | undefined, path?: string): Promise<void> {
+  async function selectBlock(address: number[], path?: string): Promise<void> {
     if (path === undefined || path === chapter?.path) {
-      selectedBlock = address;
+      selectedBlocks = [address];
       return;
     }
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
       await loadChapter(path);
-      selectedBlock = address;
+      selectedBlocks = [address];
       resetPendingChanges();
     });
   }
 
   function startGroup(): void {
     if (!project || projectBusy || groupDraft) return;
-    groupDraft = { address: nextBlockAddress(project.manuscript, selectedBlock), title: "" };
+    groupDraft = { address: nextBlockAddress(project.manuscript, insertionAnchor), title: "" };
     tree?.expandParent(groupDraft.address);
   }
 
@@ -110,7 +111,7 @@
     const request: BlockCreation = {
       type,
       ...(title ? { title } : {}),
-      ...(selectedBlock ? { anchor: $state.snapshot(selectedBlock) } : {}),
+      ...(insertionAnchor ? { anchor: $state.snapshot(insertionAnchor) } : {}),
     };
     await runProjectOperation(async () => {
       if (type === "markdown" && !(await allowTransition())) return;
@@ -118,7 +119,7 @@
       if (!added.address?.length) throw new Error("Missing new manuscript block address");
       project = deserializeManifest(added.manifest);
       tree?.revealInsertion(added.address);
-      selectedBlock = added.address;
+      selectedBlocks = [added.address];
       groupDraft = undefined;
       const block = blockAt(project.manuscript, added.address);
       if (block?.type === "markdown") {
@@ -139,7 +140,7 @@
       if (!opened) return;
       project = deserializeManifest(opened);
       chapter = undefined;
-      selectedBlock = undefined;
+      selectedBlocks = [];
       groupDraft = undefined;
       resetPendingChanges();
       activeFolder = folder(opened);
@@ -398,6 +399,7 @@
     {#if layout.activeRailId === "manuscript" && project}
       <ManuscriptAddMenu
         disabled={projectBusy || groupDraft !== undefined}
+        addAtRoot={selectedBlocks.length > 1}
         addText={() => void addBlock("markdown")}
         {startGroup}
       />
@@ -410,7 +412,7 @@
         <ManuscriptTree
           bind:this={tree}
           blocks={project.manuscript}
-          selected={selectedBlock}
+          selected={selectedBlocks}
           activePath={chapter?.path}
           busy={projectBusy}
           {groupDraft}
@@ -421,7 +423,10 @@
           cancelGroup={() => {
             groupDraft = undefined;
           }}
-          select={(address: number[] | undefined, path?: string) => void selectBlock(address, path)}
+          select={(address: number[], path?: string) => void selectBlock(address, path)}
+          selectMany={(addresses: number[][]) => {
+            selectedBlocks = addresses;
+          }}
           {exportChanges}
           setExport={(path: string, original: boolean, include: boolean) => {
             if (include === original) exportChanges.delete(path);

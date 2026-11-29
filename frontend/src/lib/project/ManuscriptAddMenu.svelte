@@ -6,23 +6,28 @@
 
   let {
     disabled,
+    addAtRoot,
     addText,
     startGroup,
   }: {
     disabled: boolean;
+    addAtRoot: boolean;
     addText: () => void;
     startGroup: () => void;
   } = $props();
 
   let openingGroup = false;
   const menuItem = "cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent";
+  const textLabel = $derived(
+    localization.t(addAtRoot ? "manuscript.newRootText" : "manuscript.newText"),
+  );
 </script>
 
 <div class="ml-auto flex items-center rounded-md border border-sidebar-border">
   <button
     type="button"
-    aria-label={localization.t("manuscript.newText")}
-    title={localization.t("manuscript.newText")}
+    aria-label={textLabel}
+    title={textLabel}
     {disabled}
     class="flex size-6 items-center justify-center rounded-l-md hover:bg-sidebar-accent disabled:opacity-50"
     onclick={addText}
@@ -49,7 +54,7 @@
         }}
       >
         <DropdownMenu.Item class={menuItem} onSelect={addText}>
-          {localization.t("manuscript.newText")}
+          {textLabel}
         </DropdownMenu.Item>
         <DropdownMenu.Item
           class={menuItem}
@@ -58,7 +63,7 @@
             startGroup();
           }}
         >
-          {localization.t("manuscript.newGroup")}
+          {localization.t(addAtRoot ? "manuscript.newRootGroup" : "manuscript.newGroup")}
         </DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>

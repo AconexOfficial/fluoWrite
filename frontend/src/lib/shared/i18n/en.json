@@ -23,6 +23,8 @@
   "manuscript.add": "Add manuscript block",
   "manuscript.newText": "New Text",
   "manuscript.newGroup": "New Group",
+  "manuscript.newRootText": "New Text at manuscript root",
+  "manuscript.newRootGroup": "New Group at manuscript root",
   "manuscript.groupName": "Group name",
   "manuscript.toggleGroup": "Toggle {{group}}",
   "common.close": "Close",
