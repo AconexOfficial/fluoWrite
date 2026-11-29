@@ -11,10 +11,12 @@ This document defines mandatory Git rules for all contributors and agentic LLMs 
 - Checking status, diffs, and logs (`git status`, `git diff`, `git log`).
 - Creating an issue branch from up-to-date `main` (`git checkout -b issue/FW-<N>`).
 - Staging **explicit file paths** (`git add path/to/file`) and creating local atomic commits on the active `issue/FW-<N>` branch.
+- Publishing or updating the active `issue/FW-<N>` branch on `origin` with a normal, non-force push (e.g., `git push -u origin issue/FW-<N>`).
 
 ### Strictly Forbidden Without Explicit User Permission
 
-- **Never** push to any remote (`git push`).
+- **Never** push to any other branch or remote.
+- **Never** open a pull request without explicit user approval.
 - **Never** merge into `main` or rebase branches (`git merge`, `git rebase`).
 - **Never** commit directly to `main`.
 - **Never** bypass Git hooks (`--no-verify`, `-n`, `LEFTHOOK=0`).
@@ -38,21 +40,23 @@ This document defines mandatory Git rules for all contributors and agentic LLMs 
    - **shadcn-svelte Primitives:** When adding raw components via `npx shadcn-svelte add ...`, commit the unmodified generated primitives in their own `CHORE` commit before customizing or wiring feature logic.
    - **Wails Bindings:** Never hand-edit `frontend/bindings/`. Regenerate with `wails3 generate bindings -ts` and include regenerated files in the same commit as the Go service change.
    - **Never Commit Runtime Artifacts:** Never commit `sample-story/.backups/`, `bin/`, `frontend/dist/`, `.env*`, or OS metadata files.
-4. **Completing & Merging an Issue (Only When User Approves):**
-   - Run the full Go and Frontend verification & test suites and confirm everything passes.
-   - Rebase the issue branch onto current `main`:
+4. **Deliver Through a Pull Request:**
+   - Push `issue/FW-<N>` to its matching branch on `origin` as needed. Get user approval before opening a PR against `main`. Use a draft while implementation or manual acceptance is pending.
+   - Title the PR `[FW-<N>] <Summary>` (e.g., `[FW-8] Add manuscript outline controls`). Use the [PR template](../../.github/pull_request_template.md) to summarize the change, link the issue, and record automated and manual verification separately. Use `Closes #N` only if merging completes the issue.
+   - Add a **Review notes** section only when there's a specific decision or behavior the reviewer should check.
+   - Run the full Go and frontend verification and test suites. Resolve conflicts and rerun affected checks if the branch changes. Rebase only with explicit user permission.
+   - Once required checks and acceptance pass, merge on GitHub with explicit user approval. Use **Create a merge commit** to preserve the issue's atomic commits. The `main` ruleset requires PRs and blocks force pushes and deletion.
+5. **Clean Up After Merge:**
+   - GitHub automatically deletes the remote head branch after merge when eligible.
+   - With the user's permission to clean up the local branch, verify the working tree is clean, switch to `main`, and update it without creating a local merge commit. Then delete the fully merged issue branch:
 
      ```bash
-     git rebase main
-     ```
-
-   - Re-verify tests after rebasing, then merge into `main` **without fast-forward** so issue history remains grouped:
-
-     ```bash
-     git checkout main
-     git merge --no-ff issue/FW-<N>
+     git switch main
+     git pull --ff-only
      git branch -d issue/FW-<N>
      ```
+
+   - If updating or safe deletion fails, inspect the branch and merge state. Never force-delete the branch to bypass the check.
 
 ---
 
