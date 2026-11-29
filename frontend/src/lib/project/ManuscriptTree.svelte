@@ -1,7 +1,14 @@
 <script lang="ts">
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+  import { tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { chapterName, type GroupDraft, type GroupSpan, type ManuscriptBlock } from "./manuscript";
+  import {
+    blockAt,
+    chapterName,
+    type GroupDraft,
+    type GroupSpan,
+    type ManuscriptBlock,
+  } from "./manuscript";
   import { localization } from "$lib/shared/i18n/localization.svelte";
 
   let {
@@ -55,6 +62,37 @@
   );
   let outlineRoot = $state<HTMLDivElement>();
   let rangeAnchor: string | undefined;
+  let highlighted = $state<string>();
+  let lastHighlighted: string | undefined;
+
+  function highlight(key: string): void {
+    highlighted = key;
+    lastHighlighted = key;
+  }
+
+  function handlePointerMove(event: PointerEvent): void {
+    if (!(event.target instanceof Element)) return;
+    const key = rowKey(event.target);
+    if (key !== undefined) highlight(key);
+    else highlighted = undefined;
+  }
+
+  function rowKey(target: EventTarget | null): string | undefined {
+    return target instanceof Element
+      ? (target.closest("[data-row-address]")?.getAttribute("data-row-address") ?? undefined)
+      : undefined;
+  }
+
+  function navigationIndex(): number {
+    let key = highlighted ?? lastHighlighted;
+    while (key !== undefined) {
+      const index = visible.findIndex((row) => row.join(".") === key);
+      if (index !== -1) return index;
+      const separator = key.lastIndexOf(".");
+      key = separator === -1 ? undefined : key.slice(0, separator);
+    }
+    return -1;
+  }
 
   function visibleAddresses(children: ManuscriptBlock[], parent: number[]): number[][] {
     return children.flatMap((block, index) => {
@@ -98,6 +136,7 @@
     if (rowsLocked || !outlineRoot) return;
     if (event.target === outlineRoot || event.target === outlineRoot.parentElement) {
       clearSelection();
+      outlineRoot.focus();
     }
   }
 
@@ -167,6 +206,45 @@
     if (event.key === "Escape") clearSelection();
   }
 
+  function navigate(event: KeyboardEvent): void {
+    if (!(event.target instanceof Node) || !outlineRoot?.contains(event.target)) return;
+    if (rowsLocked || event.isComposing || event.defaultPrevented) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || !event.key.startsWith("Arrow")) return;
+    const index = navigationIndex();
+    const current = visible[index];
+    let next = current;
+    switch (event.key) {
+      case "ArrowUp":
+        next = visible[index < 0 ? visible.length - 1 : index - 1] ?? current;
+        break;
+      case "ArrowDown":
+        next = visible[index + 1] ?? current;
+        break;
+      case "ArrowLeft":
+        if (current && current.length > 1) next = current.slice(0, -1);
+        break;
+      case "ArrowRight": {
+        if (!current) break;
+        const block = blockAt(blocks, current);
+        if (block?.type === "group") {
+          collapsed.delete(current.join("."));
+          if (block.children.length) next = [...current, 0];
+        }
+        break;
+      }
+    }
+    event.preventDefault();
+    if (!next) return;
+    const key = next.join(".");
+    outlineRoot.focus({ preventScroll: true });
+    highlight(key);
+    void tick().then(() => {
+      outlineRoot
+        ?.querySelector(`[data-row-address="${key}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   function handleSelectAll(event: KeyboardEvent): void {
     if (
       rowsLocked ||
@@ -186,7 +264,7 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={handleSelectAll} onclick={handlePanelClick} />
+<svelte:window onkeydowncapture={handleSelectAll} onkeydown={navigate} onclick={handlePanelClick} />
 
 {#snippet groupInput()}
   {#if groupDraft}
@@ -259,12 +337,14 @@
     {#if block.type === "group"}
       {@const expanded = !collapsed.has(key)}
       <div
-        class="flex items-center hover:bg-sidebar-accent/40 data-selected:bg-sidebar-accent data-selected:hover:bg-sidebar-accent"
+        class="flex items-center data-highlighted:bg-sidebar-accent/40 data-selected:bg-sidebar-accent"
         class:rounded-t={key === firstVisibleKey}
         class:rounded-b={key === lastVisibleKey}
         class:rounded-tl={indentationEdges[key]?.top}
         class:rounded-bl={indentationEdges[key]?.bottom}
         data-selected={isSelected ? "" : undefined}
+        data-row-address={key}
+        data-highlighted={highlighted === key ? "" : undefined}
       >
         <button
           type="button"
@@ -299,13 +379,15 @@
       {/if}
     {:else}
       <div
-        class="flex items-center gap-1 pr-2 pl-7 hover:bg-sidebar-accent/40 data-selected:bg-sidebar-accent data-selected:hover:bg-sidebar-accent data-open:ring-1 data-open:ring-sidebar-ring data-open:ring-inset"
+        class="flex items-center gap-1 pr-2 pl-7 data-highlighted:bg-sidebar-accent/40 data-selected:bg-sidebar-accent data-open:ring-1 data-open:ring-sidebar-ring data-open:ring-inset"
         class:rounded-t={key === firstVisibleKey}
         class:rounded-b={key === lastVisibleKey}
         class:rounded-tl={indentationEdges[key]?.top}
         class:rounded-bl={indentationEdges[key]?.bottom}
         data-open={activePath === block.path ? "" : undefined}
         data-selected={isSelected ? "" : undefined}
+        data-row-address={key}
+        data-highlighted={highlighted === key ? "" : undefined}
       >
         <button
           type="button"
@@ -347,6 +429,23 @@
   </li>
 {/snippet}
 
-<div class="min-h-full" bind:this={outlineRoot}>
+<div
+  role="group"
+  aria-label={localization.t("shell.manuscript")}
+  tabindex="-1"
+  class="min-h-full"
+  bind:this={outlineRoot}
+  onpointermove={handlePointerMove}
+  onpointerleave={() => (highlighted = undefined)}
+  onfocusin={(event) => {
+    const key = rowKey(event.target);
+    if (key !== undefined) highlight(key);
+  }}
+  onfocusout={(event) => {
+    if (!(event.relatedTarget instanceof Node) || !outlineRoot?.contains(event.relatedTarget)) {
+      highlighted = undefined;
+    }
+  }}
+>
   {@render outline(blocks, [])}
 </div>
