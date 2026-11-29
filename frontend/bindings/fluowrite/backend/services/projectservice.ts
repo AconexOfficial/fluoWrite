@@ -54,6 +54,13 @@ export function ListProjects(): $CancellablePromise<project$0.LibraryEntry[] | n
 }
 
 /**
+ * MoveManuscriptBlock relocates a block in the active project's outline.
+ */
+export function MoveManuscriptBlock(request: project$0.BlockMove): $CancellablePromise<project$0.BlockAddition> {
+    return $Call.ByID(2103011564, request);
+}
+
+/**
  * NewProject creates a new story inside the default library.
  */
 export function NewProject(title: string): $CancellablePromise<project$0.Manifest | null> {

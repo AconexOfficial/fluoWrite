@@ -41,6 +41,15 @@ export interface BlockGrouping {
 }
 
 /**
+ * BlockMove identifies a source and target in the current manuscript.
+ */
+export interface BlockMove {
+    "source": number[] | null;
+    "target": number[] | null;
+    "position": string;
+}
+
+/**
  * ChapterEdit is a proposed replacement for the chapter text returned by ReadMarkdown.
  */
 export interface ChapterEdit {

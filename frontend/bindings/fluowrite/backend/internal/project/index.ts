@@ -6,6 +6,7 @@ export type {
     BlockAddition,
     BlockCreation,
     BlockGrouping,
+    BlockMove,
     ChapterEdit,
     LibraryEntry,
     Manifest,
