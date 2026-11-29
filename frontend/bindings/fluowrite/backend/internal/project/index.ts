@@ -3,6 +3,14 @@
 
 export type {
     Block,
+    BlockAddition,
+    BlockBatchMove,
+    BlockBatchMoveResult,
+    BlockCreation,
+    BlockDeletion,
+    BlockDeletionResult,
+    BlockGrouping,
+    BlockMove,
     ChapterEdit,
     LibraryEntry,
     Manifest,

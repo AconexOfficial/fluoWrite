@@ -26,7 +26,6 @@ export interface FrameLayoutController {
   readonly activeRailId: string;
   readonly leftSidebarWidth: number;
   readonly rightSidebarWidth: number;
-  readonly titleBarAutoHide: boolean;
   readonly isCompactLeft: boolean;
   readonly isCompactRight: boolean;
   readonly snapshot: FrameLayoutSnapshot;
@@ -37,7 +36,6 @@ export interface FrameLayoutController {
   setRightSidebarOpen(open: boolean): void;
   setLeftSidebarWidth(widthPx: number): void;
   setRightSidebarWidth(widthPx: number): void;
-  setTitleBarAutoHide(autoHide: boolean): void;
   applyViewportWidth(viewportWidth: number): void;
   reset(): void;
 }
@@ -70,7 +68,6 @@ function defaultSnapshot(defaultActiveRailId: string): FrameLayoutSnapshot {
     activeRailId: defaultActiveRailId,
     leftSidebarWidth: FRAME_DEFAULTS.leftSidebarWidth,
     rightSidebarWidth: FRAME_DEFAULTS.rightSidebarWidth,
-    titleBarAutoHide: true,
   };
 }
 
@@ -113,10 +110,6 @@ function loadSnapshot(
         typeof record["rightSidebarWidth"] === "number"
           ? clampSidebarWidth(record["rightSidebarWidth"])
           : fallback.rightSidebarWidth,
-      titleBarAutoHide:
-        typeof record["titleBarAutoHide"] === "boolean"
-          ? record["titleBarAutoHide"]
-          : fallback.titleBarAutoHide,
     };
   } catch {
     return fallback;
@@ -156,7 +149,6 @@ export function createFrameLayout(options: FrameLayoutOptions = {}): FrameLayout
   let activeRailId = $state(initial.activeRailId);
   let leftSidebarWidth = $state(initial.leftSidebarWidth);
   let rightSidebarWidth = $state(initial.rightSidebarWidth);
-  let titleBarAutoHide = $state(initial.titleBarAutoHide);
   let isCompactLeft = $state(false);
   let isCompactRight = $state(false);
 
@@ -166,7 +158,6 @@ export function createFrameLayout(options: FrameLayoutOptions = {}): FrameLayout
     activeRailId,
     leftSidebarWidth,
     rightSidebarWidth,
-    titleBarAutoHide,
   });
 
   function persist(): void {
@@ -176,7 +167,6 @@ export function createFrameLayout(options: FrameLayoutOptions = {}): FrameLayout
       activeRailId,
       leftSidebarWidth,
       rightSidebarWidth,
-      titleBarAutoHide,
     });
   }
 
@@ -228,11 +218,6 @@ export function createFrameLayout(options: FrameLayoutOptions = {}): FrameLayout
     persist();
   }
 
-  function setTitleBarAutoHide(autoHide: boolean): void {
-    titleBarAutoHide = autoHide;
-    persist();
-  }
-
   function applyViewportWidth(viewportWidth: number): void {
     if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) {
       return;
@@ -259,7 +244,6 @@ export function createFrameLayout(options: FrameLayoutOptions = {}): FrameLayout
     activeRailId = defaults.activeRailId;
     leftSidebarWidth = defaults.leftSidebarWidth;
     rightSidebarWidth = defaults.rightSidebarWidth;
-    titleBarAutoHide = defaults.titleBarAutoHide;
     persist();
   }
 
@@ -285,9 +269,6 @@ export function createFrameLayout(options: FrameLayoutOptions = {}): FrameLayout
     get rightSidebarWidth() {
       return rightSidebarWidth;
     },
-    get titleBarAutoHide() {
-      return titleBarAutoHide;
-    },
     get isCompactLeft() {
       return isCompactLeft;
     },
@@ -304,7 +285,6 @@ export function createFrameLayout(options: FrameLayoutOptions = {}): FrameLayout
     setRightSidebarOpen,
     setLeftSidebarWidth,
     setRightSidebarWidth,
-    setTitleBarAutoHide,
     applyViewportWidth,
     reset,
   };

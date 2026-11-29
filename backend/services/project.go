@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fluowrite/backend/internal/project"
 	"fmt"
+	"log"
 	"os"
 	"runtime"
 	"sync"
@@ -165,6 +166,96 @@ func (service *ProjectService) SaveProject(ctx context.Context, changes project.
 	return manifest, nil
 }
 
+// AddManuscriptBlock adds a Text or Group to the active project's outline.
+func (service *ProjectService) AddManuscriptBlock(
+	ctx context.Context, request project.BlockCreation,
+) (project.BlockAddition, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.BlockAddition{}, errNoProject
+	}
+	added, err := service.active.AddBlock(ctx, request, time.Now())
+	if err != nil {
+		return project.BlockAddition{}, fmt.Errorf("add manuscript block: %w", err)
+	}
+
+	return added, nil
+}
+
+// GroupManuscriptBlocks wraps the selected blocks in the active project's outline.
+func (service *ProjectService) GroupManuscriptBlocks(
+	ctx context.Context, request project.BlockGrouping,
+) (project.BlockAddition, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.BlockAddition{}, errNoProject
+	}
+	grouped, err := service.active.GroupBlocks(ctx, request, time.Now())
+	if err != nil {
+		return project.BlockAddition{}, fmt.Errorf("group manuscript blocks: %w", err)
+	}
+
+	return grouped, nil
+}
+
+// MoveManuscriptBlock relocates a block in the active project's outline.
+func (service *ProjectService) MoveManuscriptBlock(
+	ctx context.Context, request project.BlockMove,
+) (project.BlockAddition, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.BlockAddition{}, errNoProject
+	}
+	moved, err := service.active.MoveBlock(ctx, request, time.Now())
+	if err != nil {
+		return project.BlockAddition{}, fmt.Errorf("move manuscript block: %w", err)
+	}
+
+	return moved, nil
+}
+
+// MoveManuscriptBlocks relocates siblings together in the active project's outline.
+func (service *ProjectService) MoveManuscriptBlocks(
+	ctx context.Context, request project.BlockBatchMove,
+) (project.BlockBatchMoveResult, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.BlockBatchMoveResult{}, errNoProject
+	}
+	moved, err := service.active.MoveBlocks(ctx, request, time.Now())
+	if err != nil {
+		return project.BlockBatchMoveResult{}, fmt.Errorf("move manuscript blocks: %w", err)
+	}
+
+	return moved, nil
+}
+
+// DeleteManuscriptBlocks archives and removes the selected manuscript blocks.
+func (service *ProjectService) DeleteManuscriptBlocks(
+	ctx context.Context, request project.BlockDeletion,
+) (project.BlockDeletionResult, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.BlockDeletionResult{}, errNoProject
+	}
+	deleted, err := service.active.DeleteBlocks(ctx, request, time.Now())
+	if err != nil {
+		return project.BlockDeletionResult{}, fmt.Errorf("delete manuscript blocks: %w", err)
+	}
+
+	return deleted, nil
+}
+
 func (service *ProjectService) activate(opened *project.Project) (*project.Manifest, error) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
@@ -176,6 +267,10 @@ func (service *ProjectService) activate(opened *project.Project) (*project.Manif
 		}
 	}
 	service.active = opened
+	err := opened.ClearCompletedCache()
+	if err != nil {
+		log.Printf("clear cache for opened project: %v", err)
+	}
 	manifest := opened.Manifest()
 
 	return &manifest, nil

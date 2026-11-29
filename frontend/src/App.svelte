@@ -4,6 +4,7 @@
   import { Events, Window } from "@wailsio/runtime";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import GlobeIcon from "@lucide/svelte/icons/globe";
+  import MinusIcon from "@lucide/svelte/icons/minus";
   import MonitorIcon from "@lucide/svelte/icons/monitor";
   import MoonIcon from "@lucide/svelte/icons/moon";
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
@@ -20,11 +21,16 @@
   } from "$lib/frame/index.js";
   import LanguagePicker from "$lib/frame/LanguagePicker.svelte";
   import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
+  import AppNotice from "$lib/components/AppNotice.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import {
+    AddManuscriptBlock,
     ConfirmClose,
+    DeleteManuscriptBlocks,
     GetProjectNameSnapshot,
+    GroupManuscriptBlocks,
     ListProjects,
+    MoveManuscriptBlocks,
     NewProject,
     OpenProject,
     ReadChapter,
@@ -32,20 +38,36 @@
   } from "../bindings/fluowrite/backend/services/projectservice";
   import type { ProjectNameSnapshot } from "../bindings/fluowrite/backend/services/models";
   import type {
+    BlockCreation,
     LibraryEntry,
     Manifest,
   } from "../bindings/fluowrite/backend/internal/project/models";
   import ManuscriptTree from "$lib/project/ManuscriptTree.svelte";
+  import ManuscriptAddMenu from "$lib/project/ManuscriptAddMenu.svelte";
+  import ManuscriptDeleteDialog from "$lib/project/ManuscriptDeleteDialog.svelte";
   import MarkdownEditor from "$lib/project/MarkdownEditor.svelte";
   import NewProjectDialog from "$lib/project/NewProjectDialog.svelte";
   import OpenProjectDialog from "$lib/project/OpenProjectDialog.svelte";
   import UnsavedDialog from "$lib/project/UnsavedDialog.svelte";
   import {
+    blockAt,
     chapterName,
     deserializeManifest,
     firstChapter,
+    groupSpan,
+    insertionAnchorFor,
+    nextBlockAddress,
+    type GroupDraft,
+    type GroupSpan,
+    type ManuscriptBlock,
     type ProjectManifest,
   } from "$lib/project/manuscript";
+  import {
+    remapBatchMovedAddress,
+    remapDeletedAddress,
+    type ManuscriptMove,
+  } from "$lib/project/manuscript-move";
+  import type { StatusCategory } from "$lib/components/status-category";
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
   import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
@@ -59,7 +81,49 @@
   let availableProjects = $state<LibraryEntry[]>();
   let activeFolder = $state<string>();
   let chapter = $state<ChapterDraft>();
+  let selectedBlocks = $state<number[][]>([]);
+  const insertionAnchor = $derived(insertionAnchorFor(selectedBlocks));
+  const multipleSelected = $derived(selectedBlocks.length > 1);
+  const grouping = $derived(groupSpan(selectedBlocks));
+  let groupDraft = $state<GroupDraft>();
+  let deletePrompt = $state<{
+    count: number;
+    includesOpenText: boolean;
+    resolve: (confirmed: boolean) => void;
+  }>();
+  let appNotice = $state<{ show: (category: StatusCategory, text: string) => void }>();
+  let tree = $state<{
+    expandParent: (address: readonly number[]) => void;
+    revealInsertion: (address: readonly number[]) => void;
+    revealGrouping: (span: GroupSpan) => void;
+    revealMove: (
+      remap: (address: number[]) => number[] | undefined,
+      reveal: number[] | undefined,
+    ) => void;
+  }>();
   const exportChanges = new SvelteMap<string, boolean>();
+  const exportTargets = $derived.by(() => {
+    const targets = new SvelteMap<string, boolean>();
+    function collect(block: ManuscriptBlock): void {
+      if (block.type === "markdown") targets.set(block.path, block.export);
+      else block.children.forEach(collect);
+    }
+    if (project) {
+      for (const address of selectedBlocks) {
+        const block = blockAt(project.manuscript, address);
+        if (block) collect(block);
+      }
+    }
+    return targets;
+  });
+  const includedCount = $derived.by(() => {
+    let count = 0;
+    for (const [path, original] of exportTargets) {
+      if (exportChanges.get(path) ?? original) count++;
+    }
+    return count;
+  });
+  const allIncluded = $derived(exportTargets.size > 0 && includedCount === exportTargets.size);
   let decide = $state<((decision: SaveDecision) => void) | undefined>();
   let saveFailed = $state(false);
   let editorKey = $state(0);
@@ -74,13 +138,135 @@
     editorKey++;
   }
 
-  async function selectChapter(path: string): Promise<void> {
+  async function openText(path: string): Promise<void> {
     if (path === chapter?.path) return;
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
       await loadChapter(path);
       resetPendingChanges();
     });
+  }
+
+  function startGroup(): void {
+    if (!project || projectBusy || groupDraft) return;
+    groupDraft = {
+      address: nextBlockAddress(project.manuscript, insertionAnchor, multipleSelected),
+      title: "",
+    };
+    tree?.expandParent(groupDraft.address);
+  }
+
+  function startGrouping(): void {
+    if (!project || projectBusy || groupDraft || !grouping) return;
+    groupDraft = { address: grouping.address, title: "", span: grouping };
+    tree?.expandParent(grouping.address);
+  }
+
+  async function submitGroup(): Promise<void> {
+    const span = groupDraft?.span;
+    if (!span) {
+      await addBlock("group");
+      return;
+    }
+    const title = groupDraft?.title.trim() ?? "";
+    const addresses = $state.snapshot(selectedBlocks);
+    await runProjectOperation(async () => {
+      const grouped = await GroupManuscriptBlocks({ title, addresses });
+      if (!grouped.address?.length) throw new Error("Missing manuscript Group address");
+      project = deserializeManifest(grouped.manifest);
+      tree?.revealGrouping({ address: grouped.address, indices: span.indices });
+      selectedBlocks = [grouped.address];
+      groupDraft = undefined;
+    });
+  }
+
+  async function addBlock(type: "group" | "markdown"): Promise<void> {
+    const title = type === "group" ? groupDraft?.title.trim() : undefined;
+    if (!project || (type === "group" && !groupDraft)) return;
+    const request: BlockCreation = {
+      type,
+      ...(title ? { title } : {}),
+      ...(insertionAnchor ? { anchor: $state.snapshot(insertionAnchor) } : {}),
+      ...(multipleSelected ? { after: true } : {}),
+    };
+    await runProjectOperation(async () => {
+      if (type === "markdown" && !(await allowTransition())) return;
+      const added = await AddManuscriptBlock(request);
+      if (!added.address?.length) throw new Error("Missing new manuscript block address");
+      project = deserializeManifest(added.manifest);
+      tree?.revealInsertion(added.address);
+      selectedBlocks = [added.address];
+      groupDraft = undefined;
+      const block = blockAt(project.manuscript, added.address);
+      if (block?.type === "markdown") {
+        chapter = chapterDraft(block.path, "");
+        editorKey++;
+        resetPendingChanges();
+      }
+    });
+  }
+
+  async function moveBlock(
+    { target, position }: ManuscriptMove,
+    reveal: boolean,
+    sources: number[][],
+  ): Promise<void> {
+    if (!project || groupDraft) return;
+    await runProjectOperation(async () => {
+      const moved = await MoveManuscriptBlocks({ sources, target, position });
+      const destinations = moved.addresses?.filter(
+        (address): address is number[] => address !== null && address.length > 0,
+      );
+      if (destinations?.length !== sources.length) {
+        throw new Error("Missing moved manuscript block addresses");
+      }
+      const remap = (address: number[]): number[] =>
+        remapBatchMovedAddress(address, sources, destinations);
+      project = deserializeManifest(moved.manifest);
+      selectedBlocks = selectedBlocks.map(remap);
+      tree?.revealMove(remap, reveal ? destinations[0] : undefined);
+    });
+  }
+
+  async function deleteSelection(): Promise<void> {
+    if (!project || projectDialog || groupDraft || selectedBlocks.length === 0) return;
+    await runProjectOperation(async () => {
+      const addresses = $state.snapshot(selectedBlocks);
+      const paths = Array.from(exportTargets.keys());
+      const current = chapter && exportTargets.has(chapter.path) ? chapter : undefined;
+      const confirmed = await new Promise<boolean>((resolve) => {
+        deletePrompt = { count: paths.length, includesOpenText: current !== undefined, resolve };
+      });
+      if (!confirmed) return;
+      const deleted = await DeleteManuscriptBlocks({
+        addresses,
+        changes: {
+          ...(current
+            ? { chapter: { path: current.path, original: current.original, text: current.text } }
+            : {}),
+          export: Object.fromEntries(
+            exportChanges.entries().filter(([path]) => paths.includes(path)),
+          ),
+        },
+      });
+      project = deserializeManifest(deleted.manifest);
+      tree?.revealMove((address) => remapDeletedAddress(address, addresses), undefined);
+      selectedBlocks = [];
+      for (const path of paths) exportChanges.delete(path);
+      if (current) {
+        chapter = undefined;
+        saveFailed = false;
+      }
+      if (deleted.warning) {
+        projectError = localization.t("manuscript.deleteCleanupFailed", { error: deleted.warning });
+      }
+    });
+  }
+
+  function confirmDeletion(confirmed: boolean): void {
+    const resolve = deletePrompt?.resolve;
+    deletePrompt = undefined;
+    resolve?.(confirmed);
   }
 
   async function switchProject(
@@ -93,6 +279,8 @@
       if (!opened) return;
       project = deserializeManifest(opened);
       chapter = undefined;
+      selectedBlocks = [];
+      groupDraft = undefined;
       resetPendingChanges();
       activeFolder = folder(opened);
       closeProjectDialog();
@@ -152,6 +340,16 @@
   function resetPendingChanges(): void {
     exportChanges.clear();
     saveFailed = false;
+  }
+
+  function setExport(path: string, original: boolean, include: boolean): void {
+    if (include === original) exportChanges.delete(path);
+    else exportChanges.set(path, include);
+  }
+
+  function toggleBulkExport(): void {
+    const include = !allIncluded;
+    for (const [path, original] of exportTargets) setExport(path, original, include);
   }
 
   async function persistProject(): Promise<void> {
@@ -261,6 +459,7 @@
 </script>
 
 <svelte:window onkeydown={handleSaveShortcut} />
+<AppNotice bind:this={appNotice} />
 
 <MainFrame {layout} {railItems} bridge={windowBridge}>
   {#snippet titleBarLeading()}
@@ -347,21 +546,72 @@
     <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
       {activeRailLabel}
     </span>
+    {#if layout.activeRailId === "manuscript" && project}
+      <ManuscriptAddMenu
+        disabled={projectBusy || groupDraft !== undefined}
+        primaryGroups={(grouping?.indices.length ?? 0) > 1}
+        hasSelection={selectedBlocks.length > 0}
+        canGroup={grouping !== undefined}
+        addText={() => void addBlock("markdown")}
+        {startGroup}
+        {startGrouping}
+      />
+      {#if selectedBlocks.length > 0}
+        <button
+          type="button"
+          class="ml-1 flex size-6 shrink-0 items-center justify-center rounded-md border border-sidebar-border hover:bg-sidebar-accent disabled:opacity-50"
+          title={localization.t("manuscript.deleteSelection")}
+          aria-label={localization.t("manuscript.deleteSelection")}
+          disabled={projectBusy || groupDraft !== undefined}
+          onclick={() => void deleteSelection()}
+        >
+          <MinusIcon class="size-4" />
+        </button>
+      {/if}
+      <input
+        type="checkbox"
+        class="mx-2 shrink-0"
+        title={localization.t("manuscript.bulkExport")}
+        aria-label={localization.t("manuscript.bulkExport")}
+        disabled={projectBusy || groupDraft !== undefined || exportTargets.size === 0}
+        checked={allIncluded}
+        indeterminate={includedCount > 0 && !allIncluded}
+        onchange={toggleBulkExport}
+      />
+    {/if}
   {/snippet}
 
   {#snippet leftSidebar()}
     {#if layout.activeRailId === "manuscript" && project}
-      <ManuscriptTree
-        blocks={project.manuscript}
-        selected={chapter?.path}
-        busy={projectBusy}
-        select={(path: string) => void selectChapter(path)}
-        {exportChanges}
-        setExport={(path: string, original: boolean, include: boolean) => {
-          if (include === original) exportChanges.delete(path);
-          else exportChanges.set(path, include);
-        }}
-      />
+      {#key activeFolder}
+        <ManuscriptTree
+          bind:this={tree}
+          blocks={project.manuscript}
+          selected={selectedBlocks}
+          activePath={chapter?.path}
+          busy={projectBusy}
+          {groupDraft}
+          editGroup={(title: string) => {
+            if (groupDraft) groupDraft.title = title;
+          }}
+          submitGroup={() => void submitGroup()}
+          cancelGroup={() => {
+            groupDraft = undefined;
+          }}
+          openText={(path: string) => void openText(path)}
+          moveBlock={(move: ManuscriptMove, reveal: boolean, sources: number[][]) =>
+            void moveBlock(move, reveal, sources)}
+          explainBlockedMove={() => {
+            appNotice?.show("warning", localization.t("manuscript.mixedMove"));
+          }}
+          deleteSelection={() => void deleteSelection()}
+          selectMany={(addresses: number[][]) => {
+            selectedBlocks = addresses;
+          }}
+          {exportChanges}
+          {setExport}
+        />
+      {/key}
     {/if}
   {/snippet}
 
@@ -410,6 +660,14 @@
     </Tooltip.Root>
   {/snippet}
 </MainFrame>
+
+{#if deletePrompt}
+  <ManuscriptDeleteDialog
+    count={deletePrompt.count}
+    includesOpenText={deletePrompt.includesOpenText}
+    choose={confirmDeletion}
+  />
+{/if}
 
 {#if projectDialog === "new"}
   <NewProjectDialog

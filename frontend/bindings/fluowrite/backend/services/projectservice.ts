@@ -19,10 +19,24 @@ import * as project$0 from "../internal/project/models.js";
 import * as $models from "./models.js";
 
 /**
+ * AddManuscriptBlock adds a Text or Group to the active project's outline.
+ */
+export function AddManuscriptBlock(request: project$0.BlockCreation): $CancellablePromise<project$0.BlockAddition> {
+    return $Call.ByID(1418696642, request);
+}
+
+/**
  * ConfirmClose allows the window to close after the frontend handles pending edits.
  */
 export function ConfirmClose(): $CancellablePromise<void> {
     return $Call.ByID(860339066);
+}
+
+/**
+ * DeleteManuscriptBlocks archives and removes the selected manuscript blocks.
+ */
+export function DeleteManuscriptBlocks(request: project$0.BlockDeletion): $CancellablePromise<project$0.BlockDeletionResult> {
+    return $Call.ByID(3636869023, request);
 }
 
 /**
@@ -33,10 +47,31 @@ export function GetProjectNameSnapshot(): $CancellablePromise<$models.ProjectNam
 }
 
 /**
+ * GroupManuscriptBlocks wraps the selected blocks in the active project's outline.
+ */
+export function GroupManuscriptBlocks(request: project$0.BlockGrouping): $CancellablePromise<project$0.BlockAddition> {
+    return $Call.ByID(3132202823, request);
+}
+
+/**
  * ListProjects returns the projects available in the default library.
  */
 export function ListProjects(): $CancellablePromise<project$0.LibraryEntry[] | null> {
     return $Call.ByID(3378493272);
+}
+
+/**
+ * MoveManuscriptBlock relocates a block in the active project's outline.
+ */
+export function MoveManuscriptBlock(request: project$0.BlockMove): $CancellablePromise<project$0.BlockAddition> {
+    return $Call.ByID(2103011564, request);
+}
+
+/**
+ * MoveManuscriptBlocks relocates siblings together in the active project's outline.
+ */
+export function MoveManuscriptBlocks(request: project$0.BlockBatchMove): $CancellablePromise<project$0.BlockBatchMoveResult> {
+    return $Call.ByID(4072649293, request);
 }
 
 /**

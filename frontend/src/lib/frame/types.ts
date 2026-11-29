@@ -9,7 +9,7 @@ export const FRAME_STORAGE_KEYS = {
 } as const;
 
 /**
- * Default pixel dimensions and timings for frame layout regions.
+ * Default pixel dimensions for frame layout regions.
  */
 export const FRAME_DEFAULTS = {
   leftSidebarWidth: 248,
@@ -19,8 +19,6 @@ export const FRAME_DEFAULTS = {
   railWidth: 48,
   sidebarHeaderHeight: 44,
   titleBarHeight: 40,
-  titleBarTriggerZone: 40,
-  titleBarHideDelayMs: 350,
   statusBarHeight: 28,
 } as const;
 
@@ -50,7 +48,6 @@ export interface FrameLayoutSnapshot {
   activeRailId: string;
   leftSidebarWidth: number;
   rightSidebarWidth: number;
-  titleBarAutoHide: boolean;
 }
 
 /**

@@ -17,12 +17,6 @@ export {
   type ThemeController,
   type ThemeControllerOptions,
 } from "./theme.svelte";
-export {
-  createTitleBarController,
-  type TitleBarController,
-  type TitleBarControllerOptions,
-  type TitleBarTimerAdapter,
-} from "./titlebar-state.svelte";
 export { createWailsWindowBridge, subscribeWindowMaximised } from "./window-bridge";
 export {
   FRAME_BREAKPOINTS,

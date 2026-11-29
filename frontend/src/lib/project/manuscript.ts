@@ -38,3 +38,64 @@ export function firstChapter(blocks: readonly ManuscriptBlock[]): string | undef
   }
   return undefined;
 }
+
+export function blockAt(
+  blocks: readonly ManuscriptBlock[],
+  address: readonly number[],
+): ManuscriptBlock | undefined {
+  const [index, ...rest] = address;
+  const block = index === undefined ? undefined : blocks[index];
+  if (rest.length === 0) return block;
+  return block?.type === "group" ? blockAt(block.children, rest) : undefined;
+}
+
+export function nextBlockAddress(
+  blocks: readonly ManuscriptBlock[],
+  selected: readonly number[] | undefined,
+  after = false,
+): number[] {
+  if (!selected?.length) return [blocks.length];
+  const block = blockAt(blocks, selected);
+  if (!after && block?.type === "group") return [...selected, block.children.length];
+  const index = selected.at(-1) ?? 0;
+  return [...selected.slice(0, -1), index + 1];
+}
+
+export interface GroupSpan {
+  address: number[];
+  indices: number[];
+}
+
+export interface GroupDraft {
+  address: number[];
+  title: string;
+  span?: GroupSpan;
+}
+
+/** Finds the selected siblings in reading order, ignoring covered descendants. */
+export function groupSpan(selected: readonly number[][]): GroupSpan | undefined {
+  const keys = new Set(selected.map((address) => address.join(".")));
+  const roots = selected.filter(
+    (address) =>
+      !address.slice(1).some((_, depth) => keys.has(address.slice(0, depth + 1).join("."))),
+  );
+  roots.sort((a, b) => (a.at(-1) ?? 0) - (b.at(-1) ?? 0));
+  const address = roots[0];
+  const start = address?.at(-1);
+  if (start === undefined || address === undefined) return undefined;
+  const parent = address.slice(0, -1);
+  const siblings = roots.every(
+    (row) => row.length === address.length && parent.every((index, depth) => row[depth] === index),
+  );
+  return siblings ? { address, indices: roots.map((row) => row.at(-1) ?? start) } : undefined;
+}
+
+/** Returns the last selected address in reading order at the shallowest selected depth. */
+export function insertionAnchorFor(selected: readonly number[][]): number[] | undefined {
+  return selected.reduce<number[] | undefined>((anchor, row) => {
+    if (!anchor || row.length < anchor.length) return row;
+    if (row.length > anchor.length) return anchor;
+    const depth = row.findIndex((index, level) => index !== anchor[level]);
+    return depth !== -1 && (row[depth] ?? 0) > (anchor[depth] ?? 0) ? row : anchor;
+  }, undefined);
+}

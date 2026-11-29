@@ -106,7 +106,6 @@
     )}
   >
     <TitleBar
-      autoHide={layout.titleBarAutoHide}
       {bridge}
       leading={titleBarLeading}
       center={titleBarCenter}

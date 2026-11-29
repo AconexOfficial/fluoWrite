@@ -13,6 +13,76 @@ export interface Block {
 }
 
 /**
+ * BlockAddition returns the saved manifest and the address of the new block.
+ */
+export interface BlockAddition {
+    "manifest": Manifest;
+    "address": number[] | null;
+}
+
+/**
+ * BlockBatchMove relocates distinct siblings together, in manuscript order.
+ */
+export interface BlockBatchMove {
+    "sources": (number[] | null)[] | null;
+    "target": number[] | null;
+    "position": string;
+}
+
+/**
+ * BlockBatchMoveResult contains the updated manifest and final addresses in manuscript order.
+ */
+export interface BlockBatchMoveResult {
+    "manifest": Manifest;
+    "addresses": (number[] | null)[] | null;
+}
+
+/**
+ * BlockCreation requests a block at the root, inside the selected group, or after the selected text.
+ * Anchor is the zero-based address of the selected block; an empty anchor targets the root.
+ * After inserts a sibling even when the anchor is a Group.
+ */
+export interface BlockCreation {
+    "type": string;
+    "title"?: string;
+    "anchor"?: number[] | null;
+    "after"?: boolean;
+}
+
+/**
+ * BlockDeletion identifies selected outline addresses and the latest edits for affected Text.
+ */
+export interface BlockDeletion {
+    "addresses": (number[] | null)[] | null;
+    "changes": SaveChanges;
+}
+
+/**
+ * BlockDeletionResult includes the committed outline and any post-commit cleanup warning.
+ */
+export interface BlockDeletionResult {
+    "manifest": Manifest;
+    "warning"?: string;
+}
+
+/**
+ * BlockGrouping requests a named wrapper around the selected manuscript addresses.
+ */
+export interface BlockGrouping {
+    "title": string;
+    "addresses": (number[] | null)[] | null;
+}
+
+/**
+ * BlockMove identifies a source and target in the current manuscript.
+ */
+export interface BlockMove {
+    "source": number[] | null;
+    "target": number[] | null;
+    "position": string;
+}
+
+/**
  * ChapterEdit is a proposed replacement for the chapter text returned by ReadMarkdown.
  */
 export interface ChapterEdit {

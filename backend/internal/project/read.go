@@ -16,6 +16,13 @@ var errInvalidProjectFile = errors.New("invalid project file")
 
 // ReadMarkdown reads a listed manuscript file as UTF-8 text without modifying it.
 func (project *Project) ReadMarkdown(ctx context.Context, chapterPath string) (string, error) {
+	project.mutex.Lock()
+	defer project.mutex.Unlock()
+
+	return project.readListedChapter(ctx, chapterPath)
+}
+
+func (project *Project) readListedChapter(ctx context.Context, chapterPath string) (string, error) {
 	if _, listed := project.chapters[chapterPath]; !listed {
 		return "", fmt.Errorf("%w: %q", errUnknownChapter, chapterPath)
 	}

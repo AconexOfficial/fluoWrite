@@ -45,7 +45,7 @@ lefthook run pre-commit                # Run all configured pre-commit gates
 2. **Zero Hook or Lint Bypasses:** Never use `--no-verify`, weaken lint/tsconfig strictness, suppress warnings without clear cause, or commit failing checks.
 3. **Generated & Third-Party Boundaries:** Never hand-edit `frontend/bindings/`. Regenerate via `wails3 generate bindings -ts` and commit updated bindings with the Go change. Commit newly added `shadcn-svelte` primitives separately before modifying them.
 4. **Data Integrity & Local-First Safety:** All story/chapter file writes must be atomic (sibling temp file $\rightarrow$ `Sync()` $\rightarrow$ `os.Rename`), serialized per chapter, and path-validated to stay strictly inside the active story root. Never discard unsaved editor buffers on error or render unsanitized Markdown via `{@html}`.
-5. **Git Boundaries:** Always work on an `issue/FW-<N>` branch off `main` using iterative, atomic commits formatted as `FW-<N>: [<TYPE>=<SCOPE>] <Summary>`. Stage explicit file paths only (never `git add .` / `-A`). **Never** commit to `main`, push, merge, rebase, run destructive Git commands, or add AI attribution (`Co-Authored-By:`) trailers without explicit user permission.
+5. **Git Boundaries:** Always work on an `issue/FW-<N>` branch off `main` using iterative, atomic commits formatted as `FW-<N>: [<TYPE>=<SCOPE>] <Summary>`. Stage explicit file paths only (never `git add .` / `-A`). Agents may push the active issue branch to its matching branch on `origin` without asking, using a normal, non-force push. Pushing elsewhere, opening a PR, merging, committing to `main`, rebasing, running destructive Git commands, or adding AI attribution (`Co-Authored-By:`) trailers still requires explicit user permission.
 6. **Preserve Unrelated Work:** Never revert, overwrite, or include pre-existing uncommitted user changes found in `git status`.
 7. **No Unsolicited UI Filler Copy:** Do not add unrequested placeholder prose, helper hints, taglines, or boilerplate labels (e.g. `"Ready"`, `"Placeholder slot..."`, shortcut tips) to UI modules or views unless explicitly specified.
 
@@ -53,5 +53,7 @@ lefthook run pre-commit                # Run all configured pre-commit gates
 
 Load these documents before acting in their respective areas—do not guess their rules:
 
+- **[`docs/agent/PROJECT_MANAGEMENT.md`](docs/agent/PROJECT_MANAGEMENT.md)** — **Read before planning or managing work on GitHub.** Covers issue metadata, relationships, milestones, project boards, iterations, and handoff.
+- **[`docs/agent/ISSUE_STRUCTURE.md`](docs/agent/ISSUE_STRUCTURE.md)** — **Read before drafting, updating, or backfilling GitHub issues.** Covers bug, feature, and maintenance issue structure, acceptance criteria, verification, and links to related work.
 - **`docs/agent/GIT_HYGIENE.md`** — **Read before creating a branch, staging files, or writing a commit.** Defines the exact `FW-<N>: [<TYPE>=<SCOPE>]` header, allowed 8 Types × 8 Scopes, required body & per-file bullet format, and merge workflow.
 - **`docs/agent/CODE_PRINCIPLES.md`** — **Read before designing modules, writing non-trivial code, adding shared definitions, or writing tests.** Defines KISS/YAGNI/Power of 10 rules, Go vs. Svelte 5/TS idioms, shared leaf modules, commenting standards (What/Why/How), and 70–80%+ testing expectations.

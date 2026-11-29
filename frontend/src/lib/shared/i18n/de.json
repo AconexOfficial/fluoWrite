@@ -20,6 +20,15 @@
   "project.discard": "Verwerfen",
   "project.export": "{{chapter}} beim Export einschließen",
   "project.failed": "Projektvorgang fehlgeschlagen",
+  "manuscript.add": "Manuskriptblock hinzufügen",
+  "manuscript.newText": "Neuer Text",
+  "manuscript.newGroup": "Neue Gruppe",
+  "manuscript.bulkExport": "Exportstatus der Auswahl umschalten",
+  "manuscript.mixedMove": "Nur Blöcke innerhalb derselben Gruppe oder gemeinsam auf oberster Ebene lassen sich zusammen verschieben.",
+  "manuscript.groupName": "Gruppenname",
+  "manuscript.groupSelection": "Auswahl gruppieren",
+  "manuscript.invalidGroupSelection": "Die ausgewählten Blöcke haben nicht denselben übergeordneten Block",
+  "manuscript.toggleGroup": "{{group}} ein- oder ausklappen",
   "common.close": "Schließen",
   "command.title": "Befehlspalette",
   "command.description": "Nach einem Befehl suchen …",
@@ -47,5 +56,11 @@
   "window.close": "Fenster schließen",
   "window.minimise": "Fenster minimieren",
   "window.maximise": "Fenster maximieren",
-  "window.restore": "Fenster wiederherstellen"
+  "window.restore": "Fenster wiederherstellen",
+  "manuscript.deleteSelection": "Auswahl löschen",
+  "manuscript.delete": "Löschen",
+  "manuscript.deletePrompt_one": "Ausgewählte Blöcke löschen? Das betrifft {{count}} Text.",
+  "manuscript.deletePrompt_other": "Ausgewählte Blöcke löschen? Das betrifft {{count}} Texte.",
+  "manuscript.deleteOpenText": "Der geöffnete Text ist Teil der Auswahl. Sein aktueller Entwurf wird vor dem Schließen des Editors im temporären Wiederherstellungsordner gespeichert.",
+  "manuscript.deleteCleanupFailed": "Die Auswahl wurde aus der Gliederung entfernt und archiviert, aber die Dateibereinigung wurde nicht abgeschlossen: {{error}}"
 }
