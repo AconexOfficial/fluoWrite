@@ -25,12 +25,11 @@ describe("createFrameLayout", () => {
     expect(layout.activeRailId).toBe("manuscript");
     expect(layout.leftSidebarWidth).toBe(FRAME_DEFAULTS.leftSidebarWidth);
     expect(layout.rightSidebarWidth).toBe(FRAME_DEFAULTS.rightSidebarWidth);
-    expect(layout.titleBarAutoHide).toBe(true);
     expect(layout.isCompactLeft).toBe(false);
     expect(layout.isCompactRight).toBe(false);
   });
 
-  it("hydrates valid persisted state and clamps out-of-range widths", () => {
+  it("hydrates persisted sidebar settings and ignores the old title bar preference", () => {
     const storage = createMemoryStorage({
       [FRAME_STORAGE_KEYS.layout]: JSON.stringify({
         leftSidebarOpen: false,
@@ -38,7 +37,7 @@ describe("createFrameLayout", () => {
         activeRailId: "world",
         leftSidebarWidth: 999,
         rightSidebarWidth: 50,
-        titleBarAutoHide: false,
+        titleBarAutoHide: true,
       }),
     });
 
@@ -49,7 +48,7 @@ describe("createFrameLayout", () => {
     expect(layout.activeRailId).toBe("world");
     expect(layout.leftSidebarWidth).toBe(FRAME_DEFAULTS.maxSidebarWidth);
     expect(layout.rightSidebarWidth).toBe(FRAME_DEFAULTS.minSidebarWidth);
-    expect(layout.titleBarAutoHide).toBe(false);
+    expect(layout.snapshot).not.toHaveProperty("titleBarAutoHide");
   });
 
   it("falls back safely when storage contains corrupt JSON or invalid field types", () => {
@@ -132,23 +131,20 @@ describe("createFrameLayout", () => {
     expect(layout.rightSidebarOpen).toBe(true);
   });
 
-  it("persists titleBarAutoHide and width updates and supports reset", () => {
+  it("persists sidebar width updates and supports reset", () => {
     const storage = createMemoryStorage();
     const layout = createFrameLayout({ storage });
 
-    layout.setTitleBarAutoHide(false);
     layout.setLeftSidebarWidth(310);
     layout.setRightSidebarWidth(340);
     layout.toggleRightSidebar();
 
     const rehydrated = createFrameLayout({ storage });
-    expect(rehydrated.titleBarAutoHide).toBe(false);
     expect(rehydrated.leftSidebarWidth).toBe(310);
     expect(rehydrated.rightSidebarWidth).toBe(340);
     expect(rehydrated.rightSidebarOpen).toBe(true);
 
     rehydrated.reset();
-    expect(rehydrated.titleBarAutoHide).toBe(true);
     expect(rehydrated.leftSidebarWidth).toBe(FRAME_DEFAULTS.leftSidebarWidth);
     expect(rehydrated.rightSidebarWidth).toBe(FRAME_DEFAULTS.rightSidebarWidth);
     expect(rehydrated.rightSidebarOpen).toBe(false);
