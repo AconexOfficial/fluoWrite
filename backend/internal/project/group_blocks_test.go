@@ -90,7 +90,7 @@ func TestUnnamedGroupsShareDefaultNumbering(t *testing.T) {
 	}
 	blocks := openFixture(t, folder).Manifest().Manuscript
 	titles := []string{blocks[1].Title, blocks[1].Children[0].Title, blocks[0].Title}
-	if !slices.Equal(titles, []string{"Group", "Group 2", "Group 3"}) {
+	if !slices.Equal(titles, []string{"Group 1", "Group 2", "Group 3"}) {
 		t.Fatalf("unexpected default names: %v", titles)
 	}
 }

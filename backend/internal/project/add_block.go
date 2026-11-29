@@ -92,13 +92,13 @@ func defaultGroupTitle(blocks []Block) string {
 	titles := make(map[string]struct{})
 	collectGroupTitles(blocks, titles, maxTreeDepth)
 	for number := 1; number <= len(titles); number++ {
-		title := numberedGroupTitle(number)
+		title := fmt.Sprintf("Group %d", number)
 		if _, used := titles[title]; !used {
 			return title
 		}
 	}
 
-	return numberedGroupTitle(len(titles) + 1)
+	return fmt.Sprintf("Group %d", len(titles)+1)
 }
 
 func collectGroupTitles(blocks []Block, titles map[string]struct{}, remainingDepth int) {
@@ -111,14 +111,6 @@ func collectGroupTitles(blocks []Block, titles map[string]struct{}, remainingDep
 			collectGroupTitles(block.Children, titles, remainingDepth-1)
 		}
 	}
-}
-
-func numberedGroupTitle(number int) string {
-	if number == 1 {
-		return "Group"
-	}
-
-	return fmt.Sprintf("Group %d", number)
 }
 
 func (request BlockCreation) insertionPoint(blocks *[]Block) (*[]Block, []int, error) {
@@ -182,10 +174,7 @@ func (project *Project) createText(ctx context.Context) (string, error) {
 }
 
 func (project *Project) tryCreateText(number int, occupied map[string]struct{}) (string, error) {
-	name := contentDirectory + "/Text.md"
-	if number > 1 {
-		name = fmt.Sprintf("%s/Text %d.md", contentDirectory, number)
-	}
+	name := fmt.Sprintf("%s/Text %d.md", contentDirectory, number)
 	if _, exists := occupied[strings.ToLower(name)]; exists {
 		return "", fmt.Errorf("create text %q: %w", name, os.ErrExist)
 	}

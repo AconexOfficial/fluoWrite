@@ -19,7 +19,9 @@
 <span class={["inline-flex", text && "items-start gap-2 leading-5", style.color]}>
   <Icon
     aria-hidden="true"
-    class={["size-4 shrink-0", text && "mt-0.5"].filter(Boolean).join(" ")}
+    class={["size-4 shrink-0", text && (category === "info" ? "mt-[3px]" : "mt-0.5")]
+      .filter(Boolean)
+      .join(" ")}
   />
   {#if text}<span>{text}</span>{/if}
 </span>

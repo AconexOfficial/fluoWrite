@@ -26,7 +26,7 @@ func TestAddBlockPersistsInsertionOrder(t *testing.T) {
 		t.Fatalf("unexpected root order: %+v", blocks)
 	}
 	children := blocks[2].Children
-	if len(children) != 2 || children[0].Path != "content/Text.md" || children[1].Title != "Second" {
+	if len(children) != 2 || children[0].Path != "content/Text 1.md" || children[1].Title != "Second" {
 		t.Fatalf("unexpected Group order: %+v", children)
 	}
 	text, err := reopened.ReadMarkdown(t.Context(), children[0].Path)
@@ -37,7 +37,7 @@ func TestAddBlockPersistsInsertionOrder(t *testing.T) {
 
 func TestAddBlockDoesNotOverwriteUnlistedText(t *testing.T) {
 	book, folder := newBlockFixture(t)
-	existing := filepath.Join(folder, "content", "Text.md")
+	existing := filepath.Join(folder, "content", "Text 1.md")
 	err := os.WriteFile(existing, []byte("existing"), 0o600)
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestAddBlockRollsBackWhenManifestWriteFails(t *testing.T) {
 	if len(book.Manifest().Manuscript) != 1 {
 		t.Fatal("failed addition changed the outline")
 	}
-	_, statErr := os.Stat(filepath.Join(folder, "content", "Text.md"))
+	_, statErr := os.Stat(filepath.Join(folder, "content", "Text 1.md"))
 	if !errors.Is(statErr, fs.ErrNotExist) {
 		t.Fatalf("failed addition left a file behind: %v", statErr)
 	}
