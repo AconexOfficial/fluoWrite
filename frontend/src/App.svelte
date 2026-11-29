@@ -22,6 +22,7 @@
   import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import {
+    AddManuscriptBlock,
     ConfirmClose,
     GetProjectNameSnapshot,
     ListProjects,
@@ -32,18 +33,22 @@
   } from "../bindings/fluowrite/backend/services/projectservice";
   import type { ProjectNameSnapshot } from "../bindings/fluowrite/backend/services/models";
   import type {
+    BlockCreation,
     LibraryEntry,
     Manifest,
   } from "../bindings/fluowrite/backend/internal/project/models";
   import ManuscriptTree from "$lib/project/ManuscriptTree.svelte";
+  import ManuscriptAddMenu from "$lib/project/ManuscriptAddMenu.svelte";
   import MarkdownEditor from "$lib/project/MarkdownEditor.svelte";
   import NewProjectDialog from "$lib/project/NewProjectDialog.svelte";
   import OpenProjectDialog from "$lib/project/OpenProjectDialog.svelte";
   import UnsavedDialog from "$lib/project/UnsavedDialog.svelte";
   import {
+    blockAt,
     chapterName,
     deserializeManifest,
     firstChapter,
+    nextBlockAddress,
     type ProjectManifest,
   } from "$lib/project/manuscript";
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
@@ -60,6 +65,11 @@
   let activeFolder = $state<string>();
   let chapter = $state<ChapterDraft>();
   let selectedBlock = $state<number[]>();
+  let groupDraft = $state<{ address: number[]; title: string }>();
+  let tree = $state<{
+    expandParent: (address: readonly number[]) => void;
+    revealInsertion: (address: readonly number[]) => void;
+  }>();
   const exportChanges = new SvelteMap<string, boolean>();
   let decide = $state<((decision: SaveDecision) => void) | undefined>();
   let saveFailed = $state(false);
@@ -88,6 +98,37 @@
     });
   }
 
+  function startGroup(): void {
+    if (!project || projectBusy || groupDraft) return;
+    groupDraft = { address: nextBlockAddress(project.manuscript, selectedBlock), title: "" };
+    tree?.expandParent(groupDraft.address);
+  }
+
+  async function addBlock(type: "group" | "markdown"): Promise<void> {
+    const title = type === "group" ? groupDraft?.title.trim() : undefined;
+    if (!project || (type === "group" && !title)) return;
+    const request: BlockCreation = {
+      type,
+      ...(title ? { title } : {}),
+      ...(selectedBlock ? { anchor: $state.snapshot(selectedBlock) } : {}),
+    };
+    await runProjectOperation(async () => {
+      if (type === "markdown" && !(await allowTransition())) return;
+      const added = await AddManuscriptBlock(request);
+      if (!added.address?.length) throw new Error("Missing new manuscript block address");
+      project = deserializeManifest(added.manifest);
+      tree?.revealInsertion(added.address);
+      selectedBlock = added.address;
+      groupDraft = undefined;
+      const block = blockAt(project.manuscript, added.address);
+      if (block?.type === "markdown") {
+        chapter = chapterDraft(block.path, "");
+        editorKey++;
+        resetPendingChanges();
+      }
+    });
+  }
+
   async function switchProject(
     pick: () => Promise<Manifest | null>,
     folder: (opened: Manifest) => string,
@@ -99,6 +140,7 @@
       project = deserializeManifest(opened);
       chapter = undefined;
       selectedBlock = undefined;
+      groupDraft = undefined;
       resetPendingChanges();
       activeFolder = folder(opened);
       closeProjectDialog();
@@ -353,16 +395,32 @@
     <span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
       {activeRailLabel}
     </span>
+    {#if layout.activeRailId === "manuscript" && project}
+      <ManuscriptAddMenu
+        disabled={projectBusy || groupDraft !== undefined}
+        addText={() => void addBlock("markdown")}
+        {startGroup}
+      />
+    {/if}
   {/snippet}
 
   {#snippet leftSidebar()}
     {#if layout.activeRailId === "manuscript" && project}
       {#key activeFolder}
         <ManuscriptTree
+          bind:this={tree}
           blocks={project.manuscript}
           selected={selectedBlock}
           activePath={chapter?.path}
           busy={projectBusy}
+          {groupDraft}
+          editGroup={(title: string) => {
+            if (groupDraft) groupDraft.title = title;
+          }}
+          submitGroup={() => void addBlock("group")}
+          cancelGroup={() => {
+            groupDraft = undefined;
+          }}
           select={(address: number[] | undefined, path?: string) => void selectBlock(address, path)}
           {exportChanges}
           setExport={(path: string, original: boolean, include: boolean) => {

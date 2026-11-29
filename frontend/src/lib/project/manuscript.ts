@@ -38,3 +38,24 @@ export function firstChapter(blocks: readonly ManuscriptBlock[]): string | undef
   }
   return undefined;
 }
+
+export function blockAt(
+  blocks: readonly ManuscriptBlock[],
+  address: readonly number[],
+): ManuscriptBlock | undefined {
+  const [index, ...rest] = address;
+  const block = index === undefined ? undefined : blocks[index];
+  if (rest.length === 0) return block;
+  return block?.type === "group" ? blockAt(block.children, rest) : undefined;
+}
+
+export function nextBlockAddress(
+  blocks: readonly ManuscriptBlock[],
+  selected: readonly number[] | undefined,
+): number[] {
+  if (!selected?.length) return [blocks.length];
+  const block = blockAt(blocks, selected);
+  if (block?.type === "group") return [...selected, block.children.length];
+  const index = selected.at(-1) ?? 0;
+  return [...selected.slice(0, -1), index + 1];
+}
