@@ -1,0 +1,181 @@
+package project
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+// BlockCreation requests a block at the root, inside the selected group, or after the selected text.
+// Anchor is the zero-based address of the selected block; an empty anchor targets the root.
+type BlockCreation struct {
+	Type   string `json:"type"`
+	Title  string `json:"title,omitempty"`
+	Anchor []int  `json:"anchor,omitempty"`
+}
+
+// BlockAddition returns the saved manifest and the address of the new block.
+type BlockAddition struct {
+	Manifest Manifest `json:"manifest"`
+	Address  []int    `json:"address"`
+}
+
+// AddBlock creates and saves one manuscript block, without replacing any existing Markdown file.
+func (project *Project) AddBlock(ctx context.Context, request BlockCreation, now time.Time) (BlockAddition, error) {
+	return project.addBlockWithWriter(ctx, request, now, atomicWrite)
+}
+
+func (project *Project) addBlockWithWriter(
+	ctx context.Context, request BlockCreation, now time.Time, writeManifest replaceFile,
+) (BlockAddition, error) {
+	project.mutex.Lock()
+	defer project.mutex.Unlock()
+
+	next := project.manifest
+	next.Manuscript = cloneBlocks(next.Manuscript)
+	siblings, address, err := insertionPoint(&next.Manuscript, request.Anchor)
+	if err != nil {
+		return BlockAddition{}, err
+	}
+	err = project.checkManifestVersion(ctx)
+	if err != nil {
+		return BlockAddition{}, err
+	}
+
+	block, err := project.createBlock(ctx, request)
+	if err != nil {
+		return BlockAddition{}, err
+	}
+	*siblings = slices.Insert(*siblings, address[len(address)-1], block)
+	next.LastSaved = now.UTC()
+	err = project.saveAddition(ctx, next, writeManifest)
+	if err != nil {
+		if block.Path != "" {
+			err = errors.Join(err, project.root.Remove(filepath.FromSlash(block.Path)))
+		}
+		return BlockAddition{}, err
+	}
+
+	if block.Path != "" {
+		project.chapters[block.Path] = struct{}{}
+	}
+	next.Manuscript = cloneBlocks(next.Manuscript)
+
+	return BlockAddition{Manifest: next, Address: address}, nil
+}
+
+func (project *Project) createBlock(ctx context.Context, request BlockCreation) (Block, error) {
+	title := strings.TrimSpace(request.Title)
+	switch {
+	case request.Type == GroupBlock && title != "" && len(title) <= maxManifestBytes:
+		return Block{Type: GroupBlock, Title: title}, nil
+	case request.Type == MarkdownBlock && title == "":
+		name, err := project.createText(ctx)
+		return Block{Type: MarkdownBlock, Path: name, Export: new(true)}, err
+	default:
+		return Block{}, fmt.Errorf("%w: invalid new manuscript block", errInvalidManifest)
+	}
+}
+
+func insertionPoint(siblings *[]Block, anchor []int) (*[]Block, []int, error) {
+	if len(anchor) > maxTreeDepth {
+		return nil, nil, fmt.Errorf("%w: manuscript address is too deep", errInvalidManifest)
+	}
+	if len(anchor) == 0 {
+		return siblings, []int{len(*siblings)}, nil
+	}
+	index := anchor[0]
+	if index < 0 || index >= len(*siblings) {
+		return nil, nil, fmt.Errorf("%w: manuscript address no longer exists", errInvalidManifest)
+	}
+	block := &(*siblings)[index]
+	if block.Type == GroupBlock {
+		children, address, err := insertionPoint(&block.Children, anchor[1:])
+		return children, append([]int{index}, address...), err
+	}
+	if len(anchor) != 1 {
+		return nil, nil, fmt.Errorf("%w: text cannot contain manuscript blocks", errInvalidManifest)
+	}
+
+	return siblings, []int{index + 1}, nil
+}
+
+func (project *Project) createText(ctx context.Context) (string, error) {
+	err := project.ensureContentDirectory()
+	if err != nil {
+		return "", err
+	}
+	occupied := make(map[string]struct{}, len(project.chapters))
+	for name := range project.chapters {
+		occupied[strings.ToLower(name)] = struct{}{}
+	}
+	for number := 1; number <= maxBlocks+1; number++ {
+		err = ctx.Err()
+		if err != nil {
+			return "", fmt.Errorf("create text: %w", err)
+		}
+		name, createErr := project.tryCreateText(number, occupied)
+		if !errors.Is(createErr, os.ErrExist) {
+			return name, createErr
+		}
+	}
+
+	return "", fmt.Errorf("%w: no available filename for new text", errInvalidProjectFile)
+}
+
+func (project *Project) tryCreateText(number int, occupied map[string]struct{}) (string, error) {
+	name := contentDirectory + "/Text.md"
+	if number > 1 {
+		name = fmt.Sprintf("%s/Text %d.md", contentDirectory, number)
+	}
+	if _, exists := occupied[strings.ToLower(name)]; exists {
+		return "", fmt.Errorf("create text %q: %w", name, os.ErrExist)
+	}
+	err := atomicCreateEmpty(project.root, filepath.FromSlash(name), 0o600)
+	if err != nil {
+		return "", fmt.Errorf("create text: %w", err)
+	}
+
+	return name, nil
+}
+
+func (project *Project) ensureContentDirectory() error {
+	err := project.root.Mkdir(contentDirectory, 0o750)
+	if err != nil && !errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("create content directory: %w", err)
+	}
+	info, err := project.root.Lstat(contentDirectory)
+	if err != nil {
+		return fmt.Errorf("inspect content directory: %w", err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%w: %q is not a project directory", errInvalidProjectFile, contentDirectory)
+	}
+
+	return nil
+}
+
+func (project *Project) saveAddition(ctx context.Context, next Manifest, writeManifest replaceFile) error {
+	data, err := EncodeManifest(next)
+	if err != nil {
+		return err
+	}
+	err = project.checkManifestVersion(ctx)
+	if err != nil {
+		return err
+	}
+	err = writeKeepingMode(project.root, manifestFilename, data, writeManifest)
+	if err != nil {
+		return err
+	}
+	project.manifest = next
+	project.manifestHash = sha256.Sum256(data)
+
+	return nil
+}

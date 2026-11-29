@@ -165,6 +165,24 @@ func (service *ProjectService) SaveProject(ctx context.Context, changes project.
 	return manifest, nil
 }
 
+// AddManuscriptBlock adds a Text or Group to the active project's outline.
+func (service *ProjectService) AddManuscriptBlock(
+	ctx context.Context, request project.BlockCreation,
+) (project.BlockAddition, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.BlockAddition{}, errNoProject
+	}
+	added, err := service.active.AddBlock(ctx, request, time.Now())
+	if err != nil {
+		return project.BlockAddition{}, fmt.Errorf("add manuscript block: %w", err)
+	}
+
+	return added, nil
+}
+
 func (service *ProjectService) activate(opened *project.Project) (*project.Manifest, error) {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()

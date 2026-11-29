@@ -19,6 +19,13 @@ import * as project$0 from "../internal/project/models.js";
 import * as $models from "./models.js";
 
 /**
+ * AddManuscriptBlock adds a Text or Group to the active project's outline.
+ */
+export function AddManuscriptBlock(request: project$0.BlockCreation): $CancellablePromise<project$0.BlockAddition> {
+    return $Call.ByID(1418696642, request);
+}
+
+/**
  * ConfirmClose allows the window to close after the frontend handles pending edits.
  */
 export function ConfirmClose(): $CancellablePromise<void> {

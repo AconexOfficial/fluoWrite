@@ -151,7 +151,7 @@ func (project *Project) writeChapter(ctx context.Context, edit *ChapterEdit, wri
 	if edit == nil || !project.needsChapterWrite(edit) {
 		return nil
 	}
-	current, err := project.ReadMarkdown(ctx, edit.Path)
+	current, err := project.readListedChapter(ctx, edit.Path)
 	if err != nil {
 		return err
 	}

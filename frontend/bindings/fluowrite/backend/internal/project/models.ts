@@ -13,6 +13,24 @@ export interface Block {
 }
 
 /**
+ * BlockAddition returns the saved manifest and the address of the new block.
+ */
+export interface BlockAddition {
+    "manifest": Manifest;
+    "address": number[] | null;
+}
+
+/**
+ * BlockCreation requests a block at the root, inside the selected group, or after the selected text.
+ * Anchor is the zero-based address of the selected block; an empty anchor targets the root.
+ */
+export interface BlockCreation {
+    "type": string;
+    "title"?: string;
+    "anchor"?: number[] | null;
+}
+
+/**
  * ChapterEdit is a proposed replacement for the chapter text returned by ReadMarkdown.
  */
 export interface ChapterEdit {

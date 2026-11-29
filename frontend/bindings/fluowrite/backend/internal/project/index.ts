@@ -3,6 +3,8 @@
 
 export type {
     Block,
+    BlockAddition,
+    BlockCreation,
     ChapterEdit,
     LibraryEntry,
     Manifest,
