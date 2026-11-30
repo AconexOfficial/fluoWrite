@@ -21,7 +21,8 @@
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger
-    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent"
+    disabled={busy}
+    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent disabled:opacity-50"
   >
     {localization.t("project.menu")}
   </DropdownMenu.Trigger>

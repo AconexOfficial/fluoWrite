@@ -68,6 +68,13 @@
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
   import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
+  import {
+    createRestoreCloseGuard,
+    openAndActivateProject,
+    readActiveProjectFolder,
+    runApprovedQuit,
+    writeActiveProjectFolder,
+  } from "$lib/project/session";
 
   let project = $state<ProjectManifest | null>(null);
   let projectBusy = $state(false);
@@ -266,23 +273,30 @@
     resolve?.(confirmed);
   }
 
+  async function activateProject(opened: Manifest, folder: string): Promise<void> {
+    project = deserializeManifest(opened);
+    chapter = undefined;
+    selectedBlocks = [];
+    groupDraft = undefined;
+    resetPendingChanges();
+    activeFolder = folder;
+    closeProjectDialog();
+    const path = firstChapter(project.manuscript);
+    if (path !== undefined) await loadChapter(path);
+  }
+
   async function switchProject(
     pick: () => Promise<Manifest | null>,
     folder: (opened: Manifest) => string,
+    options: { ignoreOpenFailure?: boolean } = {},
   ): Promise<void> {
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
-      const opened = await pick();
-      if (!opened) return;
-      project = deserializeManifest(opened);
-      chapter = undefined;
-      selectedBlocks = [];
-      groupDraft = undefined;
-      resetPendingChanges();
-      activeFolder = folder(opened);
-      closeProjectDialog();
-      const path = firstChapter(project.manuscript);
-      if (path !== undefined) await loadChapter(path);
+      await openAndActivateProject({
+        open: pick,
+        activate: (opened) => activateProject(opened, folder(opened)),
+        quietOpenFailure: options.ignoreOpenFailure ?? false,
+      });
     });
   }
 
@@ -381,16 +395,37 @@
     resolve?.(decision);
   }
 
+  async function restoreLastProject(): Promise<void> {
+    closeGuard.beginRestore();
+    try {
+      const folder = readActiveProjectFolder();
+      if (folder === undefined) return;
+      await switchProject(
+        () => OpenProject(folder),
+        () => folder,
+        { ignoreOpenFailure: true },
+      );
+    } finally {
+      if (closeGuard.finishRestore()) requestClose();
+    }
+  }
+
   function requestClose(): void {
+    if (closeGuard.shouldDeferClose()) return;
     if (projectBusy) return;
     if (projectDialog) {
       closeProjectDialog();
       return;
     }
     void runProjectOperation(async () => {
-      if (!(await allowTransition())) return;
-      await ConfirmClose();
-      await Window.Close();
+      await runApprovedQuit({
+        transition: allowTransition,
+        rememberActiveProject: () => {
+          writeActiveProjectFolder(activeFolder);
+        },
+        confirmClose: () => ConfirmClose(),
+        closeWindow: () => Window.Close(),
+      });
     });
   }
 
@@ -428,6 +463,7 @@
   const windowBridge = createWailsWindowBridge();
   const layout = createFrameLayout({ defaultActiveRailId: "manuscript" });
   const theme = createThemeController({ windowBridge });
+  const closeGuard = createRestoreCloseGuard();
 
   const activeRailLabel = $derived(
     railItems.find((item) => item.id === layout.activeRailId)?.label ??
@@ -448,7 +484,11 @@
   });
 
   onMount(() => theme.attach(document.documentElement));
-  onMount(() => Events.On("project:close-requested", requestClose));
+  onMount(() => {
+    const unsubscribe = Events.On("project:close-requested", requestClose);
+    void restoreLastProject();
+    return unsubscribe;
+  });
 
   $effect(() => {
     theme.applyToElement(document.documentElement);
