@@ -6,7 +6,12 @@ pre-commit:
       run: golangci-lint run ./...
     go-test:
       glob: "*.go"
-      run: go test -race ./...
+      run: >-
+        if [ "$OS" = Windows_NT ]; then
+          go test ./... && powershell.exe -NoProfile -Command './scripts/test.bat --race --no-pause; exit $LASTEXITCODE';
+        else
+          go test -race ./...;
+        fi
     fe-format:
       root: "frontend/"
       glob: "*.{ts,js,svelte,css,json}"

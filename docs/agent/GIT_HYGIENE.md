@@ -30,6 +30,7 @@ This document defines mandatory Git rules for all contributors and agentic LLMs 
 
 1. **Always Branch Off `main`:**
    - Branch naming format: `issue/FW-<N>` (e.g., `issue/FW-1`, `issue/FW-14`).
+   - If the issue already has a linked remote branch, fetch it and track it locally instead of creating a second branch from `main`.
    - If the user has not provided an issue number `FW-<N>`, ask before creating a branch or committing.
 2. **Iterative Atomic Commits on the Issue Branch:**
    - An issue typically spans **multiple small, focused commits**.
