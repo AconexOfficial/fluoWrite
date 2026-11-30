@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../../../bindings/fluowrite/backend/internal/project/models";
+import type { ProjectCloseResult } from "../../../bindings/fluowrite/backend/services/models";
 import {
   ACTIVE_PROJECT_STORAGE_KEY,
+  ProjectCloseUnconfirmedError,
   createRestoreCloseGuard,
   openAndActivateProject,
   readActiveProjectFolder,
   runApprovedQuit,
+  runProjectClose,
   writeActiveProjectFolder,
   type ProjectSessionStorage,
 } from "./session";
@@ -158,6 +161,112 @@ describe("approved quit sequencing", () => {
     });
 
     expect(calls).toEqual(["transition", "remember", "confirm", "close"]);
+  });
+});
+
+describe("project close sequencing", () => {
+  const completedClose = (warning = ""): Promise<ProjectCloseResult> =>
+    Promise.resolve({ warning });
+
+  it("does not close or reset the workspace when the transition is canceled", async () => {
+    const close = vi.fn<() => Promise<ProjectCloseResult>>();
+    const reset = vi.fn<(warning: string) => void>();
+
+    await runProjectClose({ transition: () => Promise.resolve(false), close, reset });
+
+    expect(close).not.toHaveBeenCalled();
+    expect(reset).not.toHaveBeenCalled();
+  });
+
+  it("does not retry or wrap a transition save failure", async () => {
+    const close = vi.fn<() => Promise<ProjectCloseResult>>();
+    const reset = vi.fn<(warning: string) => void>();
+    const saveFailure = new Error("Disk is full");
+
+    await expect(
+      runProjectClose({
+        transition: () => Promise.reject(saveFailure),
+        close,
+        reset,
+      }),
+    ).rejects.toBe(saveFailure);
+
+    expect(close).not.toHaveBeenCalled();
+    expect(reset).not.toHaveBeenCalled();
+  });
+
+  it("retries once when the close response is lost after the backend committed", async () => {
+    const close = vi
+      .fn<() => Promise<ProjectCloseResult>>()
+      .mockRejectedValueOnce(new Error("IPC response lost"))
+      .mockResolvedValueOnce({ warning: "" });
+    const reset = vi.fn<(warning: string) => void>();
+
+    await runProjectClose({
+      transition: () => Promise.resolve(true),
+      close,
+      reset,
+    });
+
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(reset).toHaveBeenCalledWith("");
+  });
+
+  it("reports an unconfirmed close only when both IPC attempts fail", async () => {
+    const closeFailure = new Error("IPC disconnected");
+    const close = vi.fn<() => Promise<ProjectCloseResult>>().mockRejectedValue(closeFailure);
+    const reset = vi.fn<(warning: string) => void>();
+
+    const error = await runProjectClose({
+      transition: () => Promise.resolve(true),
+      close,
+      reset,
+    }).catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(ProjectCloseUnconfirmedError);
+    expect((error as Error).cause).toBe(closeFailure);
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(reset).not.toHaveBeenCalled();
+  });
+
+  it("does not retry or wrap a reset failure", async () => {
+    const close = vi.fn<() => Promise<ProjectCloseResult>>().mockResolvedValue({ warning: "" });
+    const resetFailure = new Error("reset failed");
+    const reset = vi.fn<(warning: string) => void>(() => {
+      throw resetFailure;
+    });
+
+    await expect(
+      runProjectClose({
+        transition: () => Promise.resolve(true),
+        close,
+        reset,
+      }),
+    ).rejects.toBe(resetFailure);
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("resets only after a completed close and forwards its warning", async () => {
+    const calls: string[] = [];
+
+    await runProjectClose({
+      transition: () => {
+        calls.push("transition");
+        return Promise.resolve(true);
+      },
+      close: () => {
+        calls.push("close");
+        return completedClose("release failed");
+      },
+      reset: (warning) => {
+        calls.push(`reset:${warning}`);
+      },
+    });
+
+    expect(calls).toEqual(["transition", "close", "reset:release failed"]);
   });
 });
 
