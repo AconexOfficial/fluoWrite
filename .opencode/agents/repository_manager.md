@@ -7,6 +7,7 @@ permissions:
   - { action: read, resource: "*", effect: allow }
   - { action: shell, resource: "*", effect: ask }
   - { action: shell, resource: 'gh issue view * -R AconexOfficial/fluoWrite --json *', effect: allow }
+  - { action: shell, resource: 'gh issue develop * --list -R AconexOfficial/fluoWrite', effect: allow }
   - { action: shell, resource: 'gh issue list -R AconexOfficial/fluoWrite *', effect: allow }
   - { action: shell, resource: 'gh project item-list 1 --owner AconexOfficial *', effect: allow }
   - { action: shell, resource: 'gh project view 1 --owner AconexOfficial *', effect: allow }
@@ -36,7 +37,12 @@ When explicitly authorized to write, recheck before each creation and after
 any partial failure. Update the existing issue or board item when appropriate.
 For a new issue, allocate the next FW number from existing titles and apply the
 required native issue type, label, Priority, Effort, milestone, project status,
-and current iteration. For a new issue filed under standing authorization
+and current iteration. Create and verify its linked `issue/FW-<N>` branch in
+the issue's Development section using the project management guide. Include
+the branch in the handoff so the coordinator can track it locally. Report
+branch linkage and board status separately.
+
+For a new issue filed under standing authorization
 from an independent QA finding, append this visible footer:
 
 > Found by the fluoWrite QA agent; filed automatically by Repository Manager.

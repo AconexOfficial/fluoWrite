@@ -31,12 +31,14 @@ normal Build agent. To use the configured primary model, also select
 5. Triage findings: send in-scope fixes to the implementer; keep independent
    issues separate. Enable broader exploratory QA or independent issue filing
    only when requested. Use `repository_manager` as the sole GitHub writer for
-   a run. Send the requested operation and its authorization, relevant issue
-   IDs, observed evidence, and unanswered questions. Distinguish a user request
-   for an individual issue from standing authorization to file independent QA
-   findings; only the latter gets the automatic QA footer. Return findings
-   without filing authority as candidates. Do not repeat a remote mutation
-   after a partial failure without checking current state.
+    a run. Send the requested operation and its authorization, relevant issue
+    IDs, observed evidence, and unanswered questions. For issue creation,
+    include authorization to create the linked development branch. Track the
+    returned remote branch locally when implementation starts. Distinguish a
+    user request for an individual issue from standing authorization to file
+    independent QA findings; only the latter gets the automatic QA footer.
+    Return findings without filing authority as candidates. Do not repeat a
+    remote mutation after a partial failure without checking current state.
    Before every mutation, the manager must confirm it is covered by the
    handoff's authorization; pause and ask if the authority is unclear.
 6. Run the required repository checks and record what passed, failed, or could
