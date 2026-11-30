@@ -42,6 +42,31 @@ normal Build agent. To use the configured primary model, also select
     remote mutation after a partial failure without checking current state.
    Before every mutation, the manager must confirm it is covered by the
    handoff's authorization; pause and ask if the authority is unclear.
-6. Run the required repository checks and record what passed, failed, or could
-   not be observed. Close the disposable instance gracefully, commit verified
-   increments, and summarize the result with issue and branch links.
+6. Run every required check and verification, and record what passed, failed, or
+   could not be observed. Close the disposable instance gracefully, commit
+   verified increments, and push the linked `issue/FW-<N>` branch. A failed or
+   unavailable required check blocks the standing handoff; alternative evidence
+   must satisfy that check, and any waiver needs an explicit decision outside the
+   handoff. The handoff must not bypass a required check. Once the issue is
+   completed and required verification has passed, send `repository_manager` the
+   standing completion handoff to discover existing PRs by repository, head,
+   base, and issue linkage across open (including draft), merged, and closed
+   states before creating or retrying. A merged or closed-unmerged implementing
+   PR stops the handoff before any mutation, including the issue body update; it
+   is not reopened or duplicated. After readiness passes, the manager updates
+   the issue **Verification** section with automated and manual results and
+   relevant context, ticks only evidenced existing acceptance criteria, and
+   preserves pending checks and unrelated issue content per
+   `docs/agent/ISSUE_STRUCTURE.md`. It verifies the saved issue body before
+   opening or reusing the PR; existing PRs are reused only after that
+   verification, and a failed or unverified update stops later mutations until
+   rechecked. The manager then opens or reuses the implementing PR, links the
+   issue, and moves it to **In review**. It retries only missing steps after a
+   partial failure, idempotently without duplicating Verification entries or
+   re-ticking criteria. If PR creation succeeded but linking failed, it reuses
+   that PR only after the saved body update is verified, adds the link, and
+   continues. The manager adds a missing issue link to a draft without promoting
+   it or moving the board, and stops on ambiguous matches.
+   The handoff never approves or merges: a human alone approves, and ad hoc PR
+   creation outside it needs explicit user permission. Summarize the result with
+   issue, PR, and branch links.
