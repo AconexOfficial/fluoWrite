@@ -12,11 +12,13 @@ This document defines mandatory Git rules for all contributors and agentic LLMs 
 - Creating an issue branch from up-to-date `main` (`git checkout -b issue/FW-<N>`).
 - Staging **explicit file paths** (`git add path/to/file`) and creating local atomic commits on the active `issue/FW-<N>` branch.
 - Publishing or updating the active `issue/FW-<N>` branch on `origin` with a normal, non-force push (e.g., `git push -u origin issue/FW-<N>`).
+- Opening or reusing the implementing PR after issue work is completed and its required verification has passed, then linking the issue and moving it to **In review**; this includes adding a missing issue link to an existing draft without promoting it or transitioning the issue (see [the PR workflow](#2-branching--merge-workflow)).
 
 ### Strictly Forbidden Without Explicit User Permission
 
 - **Never** push to any other branch or remote.
-- **Never** open a pull request without explicit user approval.
+- **Never** open a pull request outside the completed-and-verified handoff in [the PR workflow](#2-branching--merge-workflow); ad hoc PR creation still requires explicit user permission.
+- **Never** open a pull request while a required verification has failed or is unavailable; alternative evidence must satisfy that check, and any exception requires an explicit decision outside the standing handoff. The handoff itself must not bypass a required check.
 - **Never** merge into `main` or rebase branches (`git merge`, `git rebase`).
 - **Never** commit directly to `main`.
 - **Never** bypass Git hooks (`--no-verify`, `-n`, `LEFTHOOK=0`).
@@ -42,13 +44,17 @@ This document defines mandatory Git rules for all contributors and agentic LLMs 
    - **Wails Bindings:** Never hand-edit `frontend/bindings/`. Regenerate with `wails3 generate bindings -ts` and include regenerated files in the same commit as the Go service change.
    - **Never Commit Runtime Artifacts:** Never commit `sample-story/.backups/`, `bin/`, `frontend/dist/`, `.env*`, or OS metadata files.
 4. **Deliver Through a Pull Request:**
-   - Push `issue/FW-<N>` to its matching branch on `origin` as needed. Get user approval before opening a PR against `main`. Use a draft while implementation or manual acceptance is pending.
-   - Title the PR `[FW-<N>] <Summary>` (e.g., `[FW-8] Add manuscript outline controls`). Use the [PR template](../../.github/pull_request_template.md) to summarize the change, link the issue, and record automated and manual verification separately. Use `Closes #N` only if merging completes the issue.
-   - When you open the PR, move the linked issue to **In review** in the **fluoWrite** project.
+   - **Standing completion handoff:** Once issue work is completed and its required verification has passed, open or reuse the implementing PR against `main` for the pushed linked `issue/FW-<N>` branch, link it to the issue, and move the issue to **In review**.
+   - **Readiness check:** Before acting, confirm the issue is complete, every verification required by the issue and repository has passed, the linked branch is pushed, and existing PRs have been discovered by repository, head, base, and issue linkage across open (including draft), merged, and closed states. Stop and report if any condition fails, including a failed or unavailable required check, or if matches are ambiguous. Alternative evidence must satisfy the required check; otherwise obtain an explicit decision outside this handoff. Do not bypass or waive a required check within this handoff.
+   - **Ad hoc PRs:** Creating one outside this handoff requires explicit user permission.
+   - **Reuse, do not duplicate:** Reuse an open PR instead of creating another. Add a missing issue link to a draft within this handoff, but never mark it ready or move the issue to **In review**. If the discovered PR is merged or closed unmerged, report and stop rather than reopening or duplicating it.
+   - When opening the PR, title it `[FW-<N>] <Summary>` (e.g., `[FW-8] Add manuscript outline controls`). Use the [PR template](../../.github/pull_request_template.md) to summarize the change, link the issue, and record automated and manual verification separately. Use `Closes #N` only if merging completes the issue.
+   - When you open or reuse a non-draft PR, link it to the issue and move the linked issue to **In review** in the **fluoWrite** project. If it is already there, leave it unchanged.
    - On Windows, pass issue and PR descriptions to `gh` with `--body-file <path>` using a UTF-8 file. Avoid piping text between PowerShell and `gh`: mismatched console encodings can corrupt non-ASCII characters. Verify the saved description on GitHub.
    - Add a **Review notes** section only when there's a specific decision or behavior the reviewer should check.
-   - Run the full Go and frontend verification and test suites. Resolve conflicts and rerun affected checks if the branch changes. Rebase only with explicit user permission.
-   - Once required checks and acceptance pass, merge on GitHub with explicit user approval. Use **Create a merge commit** to preserve the issue's atomic commits. The `main` ruleset requires PRs and blocks force pushes and deletion.
+   - Run every verification required by the issue and repository before the handoff and record the results. A failed or unavailable required check blocks the handoff; alternative evidence must satisfy that check, and any waiver requires an explicit decision outside this handoff. Resolve conflicts and rerun affected checks if the branch changes; rebase only with explicit user permission.
+   - **Human-only approval:** A human alone approves the PR and decides its outcome; approval and merge are not part of the automatic handoff. Once required checks and acceptance pass, merge on GitHub only with explicit user approval. Use **Create a merge commit** to preserve the issue's atomic commits. The `main` ruleset requires PRs and blocks force pushes and deletion.
+   - After a partial failure, recheck the branch, discover the PR by repository, head, base, and issue linkage across states, and check the issue link and board; retry only the missing authorized steps. If PR creation succeeded but linking failed, discover it again and reuse that PR, add the link, and continue; never create a duplicate.
 5. **Clean Up After Merge:**
    - GitHub automatically deletes the remote head branch after merge when eligible.
    - With the user's permission to clean up the local branch, verify the working tree is clean, switch to `main`, and update it without creating a local merge commit. Then delete the fully merged issue branch:

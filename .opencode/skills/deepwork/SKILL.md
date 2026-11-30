@@ -42,6 +42,21 @@ normal Build agent. To use the configured primary model, also select
     remote mutation after a partial failure without checking current state.
    Before every mutation, the manager must confirm it is covered by the
    handoff's authorization; pause and ask if the authority is unclear.
-6. Run the required repository checks and record what passed, failed, or could
-   not be observed. Close the disposable instance gracefully, commit verified
-   increments, and summarize the result with issue and branch links.
+6. Run every required check and verification, and record what passed, failed, or
+   could not be observed. Close the disposable instance gracefully, commit
+   verified increments, and push the linked `issue/FW-<N>` branch. A failed or
+   unavailable required check blocks the standing handoff; alternative evidence
+   must satisfy that check, and any waiver needs an explicit decision outside the
+   handoff. The handoff must not bypass a required check. Once the issue is
+   completed and required verification has passed, send `repository_manager` the
+   standing completion handoff to discover existing PRs by repository, head,
+   base, and issue linkage across open (including draft), merged, and closed
+   states before creating or retrying, then open or reuse the implementing PR,
+   link the issue, and move it to **In review**. The manager reuses an open PR,
+   adds a missing issue link to a draft without promoting it or moving the board,
+   reports merged or closed PRs without reopening or duplicating them, and stops
+   on ambiguous matches. It retries only missing steps after a partial failure,
+   including reusing a PR created before a failed link step. The handoff never
+   approves or merges: a human alone approves, and ad hoc PR creation outside it
+   needs explicit user permission. Summarize the result with issue, PR, and
+   branch links.

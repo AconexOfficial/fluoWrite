@@ -43,6 +43,24 @@ the issue's linked `issue/FW-<N>` branch using the project management guide.
 Verify it in the issue's Development section and return it for the coordinator
 to track locally. Report branch linkage and board status separately.
 
+On a completion handoff, act only after the coordinator confirms the issue work
+is completed, every required verification has passed, and the linked
+`issue/FW-<N>` branch is pushed. Before creating or retrying, discover PRs by
+repository, head `issue/FW-<N>`, base `main`, and issue linkage across open
+(including draft), merged, and closed states; stop and report if matches are
+ambiguous. Open or reuse the implementing PR against `main` with the PR template.
+Reuse an open PR and add any missing issue link. For a draft, do not mark it ready
+or move the board; report it. Report a merged or closed-unmerged PR and stop
+rather than reopening or duplicating it. For a non-draft PR, link the issue and
+move it to **In review**. A failed or unavailable required check blocks the
+handoff; alternative evidence must satisfy that check, and any waiver requires
+an explicit decision outside the handoff. The handoff must not bypass a required
+check. After a partial failure, recheck the branch, PR, issue link, and board;
+if PR creation succeeded but linking failed, discover it again and reuse that
+PR, add the link, and continue; never create a duplicate and retry only missing
+authorized steps. Stop and ask when the handoff authority or current state is
+unclear.
+
 For a new issue filed under standing authorization
 from an independent QA finding, append this visible footer:
 
@@ -51,5 +69,7 @@ from an independent QA finding, append this visible footer:
 Omit the footer when the user specifically requested the individual issue,
 even if QA supplied its evidence. Ask the coordinator to resolve ambiguous
 provenance before filing. Verify remote state and return URLs, observed metadata,
-and pending or failed steps. Never open or merge a PR without explicit user
-approval. Leave local source, commits, and product scope to their owners.
+and pending or failed steps. Never approve, merge, or decide a PR outcome; a
+human alone approves. Ad hoc PR creation outside the completion handoff requires
+explicit user permission. Leave local source, commits, relationship changes, and
+product scope to their owners.
