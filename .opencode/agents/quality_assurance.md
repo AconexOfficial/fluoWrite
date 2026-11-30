@@ -5,6 +5,7 @@ model: openai/gpt-6.1-terra#low
 permissions:
   - { action: "*", resource: "*", effect: deny }
   - { action: read, resource: "*DESKTOP_QA.md", effect: allow }
+  - { action: read, resource: '*.slim?qa?run-*.png', effect: allow }
   - { action: shell, resource: "*", effect: ask }
   - { action: shell, resource: 'pwsh -NoProfile -File scripts/qa-app.ps1 *', effect: allow }
   - { action: skill, resource: agent-browser, effect: allow }

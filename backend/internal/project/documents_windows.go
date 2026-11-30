@@ -1,3 +1,5 @@
+//go:build !desktop_qa
+
 package project
 
 import (

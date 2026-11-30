@@ -48,16 +48,6 @@ func ListOccupiedNames(directory string) ([]string, error) {
 	return names, nil
 }
 
-// DefaultDirectory resolves the default library inside the user's Documents folder.
-func DefaultDirectory() (string, error) {
-	documents, err := documentsDirectory()
-	if err != nil {
-		return "", err
-	}
-
-	return filepath.Join(documents, "fluoWrite", "Projects"), nil
-}
-
 // CreateInLibrary creates the library if needed, then creates a project without replacing any folder.
 func CreateInLibrary(ctx context.Context, directory, title string, now time.Time) (*Project, error) {
 	title = strings.TrimSpace(title)

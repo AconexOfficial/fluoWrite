@@ -21,8 +21,8 @@ normal Build agent. To use the configured primary model, also select
    calls and completion reports; do not poll. Parallelize read-only work or
    disjoint write ownership. After each phase, run checks and ask the reviewer
    to inspect the result. Address blockers before moving on.
-4. For user-facing work, build the native app once for the candidate, prepare an
-   isolated QA run with `scripts/qa-app.ps1`, and start `quality_assurance`
+4. For user-facing work, follow `docs/agent/DESKTOP_QA.md` to build the
+   native QA candidate and prepare an isolated run. Start `quality_assurance`
    with only the writer's goal, candidate/run ID, and necessary fixture details.
    Do not provide the plan, progress log, diff, source paths, or expected
    controls. After its first report, resume the same child by `sessionID` with
