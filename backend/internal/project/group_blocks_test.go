@@ -24,7 +24,7 @@ func TestGroupBlocksPersistsNestedSelectionInReadingOrder(t *testing.T) {
 	}
 	reopened := openFixture(t, folder)
 	wrapped := reopened.Manifest().Manuscript[1].Children
-	if len(wrapped) != 1 || wrapped[0].Title != "Wrapper" || !reflect.DeepEqual(wrapped[0].Children, children) {
+	if len(wrapped) != 1 || wrapped[0].Title != wrapperTitle || !reflect.DeepEqual(wrapped[0].Children, children) {
 		t.Fatalf("unexpected persisted wrapper: %+v", wrapped)
 	}
 }
@@ -49,14 +49,17 @@ func TestGroupBlocksKeepsUnselectedSiblingsOutside(t *testing.T) {
 	addBlockForTest(t, book, project.BlockCreation{Type: project.GroupBlock, Title: "Between"}, []int{1})
 	addBlockForTest(t, book, project.BlockCreation{Type: project.GroupBlock, Title: "Last"}, []int{2})
 	before := book.Manifest().Manuscript
-	request := project.BlockGrouping{Title: "Wrapper", Addresses: [][]int{{2}, {0}}}
+	request := project.BlockGrouping{Title: wrapperTitle, Addresses: [][]int{{2}, {0}}}
 	result, err := book.GroupBlocks(t.Context(), request, time.Now())
 	if err != nil || !slices.Equal(result.Address, []int{0}) {
 		t.Fatalf("expected wrapper at [0], got %v, %v", result.Address, err)
 	}
 	wrapped := openFixture(t, folder).Manifest().Manuscript
 	expected := []project.Block{
-		{Type: project.GroupBlock, Title: request.Title, Children: []project.Block{before[0], before[2]}},
+		{
+			ID: result.Manifest.Manuscript[0].ID, Type: project.GroupBlock, Title: request.Title,
+			Children: []project.Block{before[0], before[2]},
+		},
 		before[1],
 	}
 	if !reflect.DeepEqual(wrapped, expected) {

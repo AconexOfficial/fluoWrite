@@ -11,6 +11,7 @@ export type {
     BlockDeletionResult,
     BlockGrouping,
     BlockMove,
+    BlockRename,
     ChapterEdit,
     LibraryEntry,
     Manifest,

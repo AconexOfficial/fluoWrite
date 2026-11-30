@@ -163,10 +163,17 @@ describe("approved quit sequencing", () => {
 
 describe("openAndActivateProject", () => {
   const manifest: Manifest = {
-    version: 1,
+    version: 2,
     lastSaved: "2026-11-30T00:00:00Z",
     title: "Lantern Test",
-    manuscript: [{ type: "markdown", path: "content/Dummy.md", export: true }],
+    manuscript: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        type: "markdown",
+        path: "content/Dummy.md",
+        export: true,
+      },
+    ],
   };
 
   it("quietly leaves the workspace empty when a restored project cannot be opened", async () => {

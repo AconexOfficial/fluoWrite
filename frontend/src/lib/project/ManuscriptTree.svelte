@@ -5,9 +5,10 @@
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import { tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
+  import StatusMessage from "$lib/components/StatusMessage.svelte";
   import {
     blockAt,
-    chapterName,
+    blockName,
     type GroupDraft,
     type GroupSpan,
     type ManuscriptBlock,
@@ -15,6 +16,13 @@
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import { dragMoveSources, keyboardMove, type ManuscriptMove } from "./manuscript-move";
   import { boundaryMove, outsideSource } from "./manuscript-drop";
+  import {
+    failedRenameDisposition,
+    normalizeBlockName,
+    renamePointerAction,
+    renameTargets,
+    type RenameTarget,
+  } from "./rename";
 
   let {
     blocks,
@@ -32,6 +40,9 @@
     selectMany,
     exportChanges,
     setExport,
+    renameBlock,
+    onRenameSettled,
+    renameBusy = $bindable(false),
   }: {
     blocks: ManuscriptBlock[];
     selected: number[][];
@@ -48,6 +59,9 @@
     selectMany: (addresses: number[][]) => void;
     exportChanges: ReadonlyMap<string, boolean>;
     setExport: (path: string, original: boolean, include: boolean) => void;
+    renameBlock: (id: string, title: string) => Promise<boolean>;
+    onRenameSettled: (saved: boolean) => void;
+    renameBusy?: boolean;
   } = $props();
 
   const collapsed = new SvelteSet<string>();
@@ -79,9 +93,33 @@
   let blockedDrag = $state(false);
   let dropPreview = $state<{ move: ManuscriptMove; top: number }>();
 
+  const renameStatusID = $props.id();
+  let renameOpen = $state(false);
+  let renameQueue = $state.raw<RenameTarget[]>([]);
+  let renameIndex = $state(0);
+  let renameTitle = $state("");
+  let renameField = $state<HTMLLabelElement>();
+  let pointerDownInRename = false;
+  let finishAfterSubmit = false;
+  let focusAfterFinish = true;
+  let renameSwitching = false;
+
+  const treeKeysLocked = $derived(rowsLocked || renameOpen);
+  const renameTarget = $derived(renameQueue[renameIndex]);
+  const normalizedRename = $derived(normalizeBlockName(renameTitle));
+  const renameProblem = $derived(normalizedRename.problem);
+  const renameMessage = $derived(
+    renameProblem === "control"
+      ? localization.t("manuscript.renameControl")
+      : renameProblem === "tooLong"
+        ? localization.t("manuscript.renameTooLong")
+        : "",
+  );
+  const renameKey = $derived(renameTarget?.address.join("."));
+
   function startDrag(event: DragEvent): void {
     const key = rowKey(event.target);
-    if (rowsLocked || key === undefined || !event.dataTransfer) {
+    if (treeKeysLocked || key === undefined || !event.dataTransfer) {
       event.preventDefault();
       return;
     }
@@ -107,7 +145,7 @@
       const row = document.createElement("div");
       row.className = "truncate";
       row.style.paddingInlineStart = `${String((address.length - baseDepth) * 0.75)}rem`;
-      row.textContent = block.type === "group" ? block.title : chapterName(block.path);
+      row.textContent = blockName(block);
       preview.append(row);
     }
     document.body.append(preview);
@@ -245,6 +283,7 @@
   }
 
   function handlePanelClick(event: MouseEvent): void {
+    pointerDownInRename = false;
     if (rowsLocked || !outlineRoot) return;
     if (event.target === outlineRoot || event.target === outlineRoot.parentElement) {
       clearSelection();
@@ -333,14 +372,209 @@
     collapsed.add(key);
   }
 
+  function isBlankName(block: ManuscriptBlock): boolean {
+    return blockName(block).trim() === "";
+  }
+
+  function accessibleName(block: ManuscriptBlock): string {
+    if (!isBlankName(block)) return blockName(block);
+    return localization.t(
+      block.type === "group" ? "manuscript.blankGroupName" : "manuscript.blankTextName",
+    );
+  }
+
+  function beginRename(): void {
+    if (treeKeysLocked || selected.length === 0) return;
+    const targets = renameTargets(blocks, selected);
+    const first = targets[0];
+    if (!first) return;
+    for (const target of targets) expandParent(target.address);
+    renameQueue = targets;
+    renameIndex = 0;
+    renameTitle = first.name;
+    finishAfterSubmit = false;
+    focusAfterFinish = true;
+    pointerDownInRename = false;
+    renameSwitching = false;
+    renameOpen = true;
+    void tick().then(() => {
+      showRow(first.address);
+    });
+  }
+
+  function focusRenameInput(input: HTMLInputElement): void {
+    requestAnimationFrame(() => {
+      if (!input.isConnected || !renameOpen) return;
+      input.focus();
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+    });
+  }
+
+  function restoreTreeFocus(address: readonly number[] | undefined): void {
+    if (!address) return;
+    void tick().then(() => {
+      outlineRoot?.focus({ preventScroll: true });
+      showRow([...address]);
+    });
+  }
+
+  function stopRename(restoreFocus: boolean, address = renameTarget?.address): void {
+    if (!renameOpen && renameQueue.length === 0) return;
+    const focusAddress = address;
+    renameOpen = false;
+    renameQueue = [];
+    renameIndex = 0;
+    renameTitle = "";
+    finishAfterSubmit = false;
+    pointerDownInRename = false;
+    renameSwitching = false;
+    if (restoreFocus) restoreTreeFocus(focusAddress);
+  }
+
+  /** Cancels the current edit without saving and ends the rename sequence. */
+  export function cancelRename(restoreFocus = false): void {
+    if (renameBusy) {
+      finishAfterSubmit = true;
+      focusAfterFinish = false;
+      return;
+    }
+    stopRename(restoreFocus);
+  }
+
+  function finishRename(restoreFocus: boolean): void {
+    stopRename(restoreFocus);
+  }
+
+  function advanceRename(): void {
+    const nextIndex = renameIndex + 1;
+    const next = renameQueue[nextIndex];
+    if (!next) {
+      finishRename(true);
+      return;
+    }
+    renameSwitching = true;
+    renameIndex = nextIndex;
+    renameTitle = next.name;
+    expandParent(next.address);
+    const nextKey = next.address.join(".");
+    void tick().then(() => {
+      if (!renameOpen || renameKey !== nextKey) {
+        renameSwitching = false;
+        return;
+      }
+      const input = renameField?.querySelector<HTMLInputElement>("input");
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+      showRow(next.address);
+      requestAnimationFrame(() => {
+        renameSwitching = false;
+      });
+    });
+  }
+
+  function completeRenameStep(mode: "advance" | "finish", restoreFocus: boolean): void {
+    if (mode === "advance") advanceRename();
+    else finishRename(restoreFocus);
+  }
+
+  function finishWasRequested(): boolean {
+    return finishAfterSubmit;
+  }
+
+  async function submitRename(mode: "advance" | "finish"): Promise<void> {
+    const target = renameTarget;
+    if (!renameOpen || busy || renameBusy || !target || renameProblem) return;
+    const title = normalizedRename.title;
+    if (title === target.name) {
+      completeRenameStep(mode, true);
+      return;
+    }
+
+    renameBusy = true;
+    finishAfterSubmit = false;
+    focusAfterFinish = mode === "finish";
+    const saved = await renameBlock(target.id, title).finally(() => {
+      renameBusy = false;
+    });
+    if (!saved) {
+      const disposition = failedRenameDisposition(finishAfterSubmit);
+      finishAfterSubmit = false;
+      if (disposition === "finishWithoutFocus") finishRename(false);
+      // The error remains visible; an outside press ends the sequence without
+      // moving focus back to the tree, while an uninterrupted failure retries.
+      onRenameSettled(false);
+      return;
+    }
+    if (mode === "finish" || finishWasRequested()) finishRename(focusAfterFinish);
+    else advanceRename();
+    onRenameSettled(true);
+  }
+
+  function handleRenameKeydown(event: KeyboardEvent): void {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (busy || renameBusy) {
+      if (event.key === "Tab" || event.key === "Enter" || event.key === "Escape") {
+        event.preventDefault();
+      }
+      return;
+    }
+    switch (event.key) {
+      case "Escape":
+        event.preventDefault();
+        cancelRename(true);
+        return;
+      case "Tab":
+        event.preventDefault();
+        void submitRename("advance");
+        return;
+      case "Enter":
+        event.preventDefault();
+        void submitRename("finish");
+        return;
+    }
+  }
+
+  function handleRenameBlur(event: FocusEvent): void {
+    if (!renameOpen || renameBusy || renameSwitching || pointerDownInRename) return;
+    const next = event.relatedTarget;
+    if (next instanceof Node && renameField?.contains(next)) return;
+    cancelRename(false);
+  }
+
+  function handleWindowPointerDown(event: PointerEvent): void {
+    if (!renameOpen) return;
+    const inside =
+      renameField !== undefined &&
+      event.target instanceof Node &&
+      renameField.contains(event.target);
+    pointerDownInRename = inside;
+    // A save already in flight is not canceled; it finishes without advancing.
+    const action = renamePointerAction(inside, renameBusy);
+    if (action === "finishAfterSubmit") {
+      finishAfterSubmit = true;
+      focusAfterFinish = false;
+    } else if (action === "cancel") {
+      cancelRename(false);
+    }
+  }
+
   function navigate(event: KeyboardEvent): void {
     if (!(event.target instanceof Node) || !outlineRoot?.contains(event.target)) return;
-    if (rowsLocked || event.isComposing || event.defaultPrevented) return;
+    if (treeKeysLocked || event.isComposing || event.defaultPrevented) return;
     if (event.key === "Escape") {
       clearSelection();
       return;
     }
     if (event.altKey) return;
+    if (event.key === "F2") {
+      if (selected.length === 0) return;
+      event.preventDefault();
+      if (!event.repeat) beginRename();
+      return;
+    }
     if (event.key === "Delete" && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       if (selected.length === 0 || event.repeat) return;
       if (
@@ -424,7 +658,7 @@
 
   function handleSelectAll(event: KeyboardEvent): void {
     if (
-      rowsLocked ||
+      treeKeysLocked ||
       event.defaultPrevented ||
       event.isComposing ||
       !(event.ctrlKey || event.metaKey) ||
@@ -441,7 +675,12 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={handleSelectAll} onkeydown={navigate} onclick={handlePanelClick} />
+<svelte:window
+  onkeydowncapture={handleSelectAll}
+  onkeydown={navigate}
+  onpointerdowncapture={handleWindowPointerDown}
+  onclick={handlePanelClick}
+/>
 
 {#snippet groupInput()}
   {#if groupDraft}
@@ -468,6 +707,32 @@
       }}
     />
   {/if}
+{/snippet}
+
+{#snippet renameInput(block: ManuscriptBlock)}
+  <label class="relative min-w-0 flex-1" data-rename-field bind:this={renameField}>
+    <input
+      type="text"
+      class="w-full min-w-0 rounded bg-background px-2 py-1 pr-8 text-sm ring-1 ring-ring ring-inset"
+      aria-label={localization.t("manuscript.renameBlock", { name: accessibleName(block) })}
+      aria-invalid={renameProblem ? true : undefined}
+      aria-describedby={renameProblem ? renameStatusID : undefined}
+      aria-busy={busy || renameBusy || undefined}
+      readonly={busy || renameBusy}
+      value={renameTitle}
+      use:focusRenameInput
+      oninput={(event) => {
+        renameTitle = event.currentTarget.value;
+      }}
+      onkeydown={handleRenameKeydown}
+      onblur={handleRenameBlur}
+    />
+    {#if renameProblem}
+      <span class="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+        <StatusMessage category="warning" />
+      </span>
+    {/if}
+  </label>
 {/snippet}
 
 {#snippet outline(children: ManuscriptBlock[], parent: number[])}
@@ -510,6 +775,7 @@
 {#snippet row(block: ManuscriptBlock, address: number[])}
   {@const key = address.join(".")}
   {@const isSelected = selectedKeys.has(key)}
+  {@const renaming = renameKey === key}
   <li>
     {#if block.type === "group"}
       {@const expanded = !collapsed.has(key)}
@@ -521,7 +787,7 @@
         class:rounded-bl={indentationEdges[key]?.bottom}
         data-selected={isSelected ? "" : undefined}
         data-row-address={key}
-        draggable={!rowsLocked}
+        draggable={!treeKeysLocked}
         data-drop-group={dropPreview?.move.position === "inside" &&
         dropPreview.move.target.join(".") === key
           ? ""
@@ -531,7 +797,7 @@
         <button
           type="button"
           disabled={rowsLocked}
-          aria-label={localization.t("manuscript.toggleGroup", { group: block.title })}
+          aria-label={localization.t("manuscript.toggleGroup", { group: accessibleName(block) })}
           aria-expanded={expanded}
           class="group flex size-7 shrink-0 items-center justify-center rounded"
           onclick={() => {
@@ -540,18 +806,23 @@
         >
           <ChevronRightIcon class="size-4 group-aria-expanded:rotate-90" />
         </button>
-        <button
-          type="button"
-          disabled={rowsLocked}
-          aria-pressed={isSelected}
-          class="flex min-w-0 flex-1 items-center gap-1.5 rounded py-1 pr-2 text-left text-sm"
-          onclick={(event) => {
-            activateRow(event, address);
-          }}
-        >
-          <FolderIcon aria-hidden="true" class="size-4 shrink-0" />
-          <span class="min-w-0 truncate">{block.title}</span>
-        </button>
+        {#if renaming}
+          {@render renameInput(block)}
+        {:else}
+          <button
+            type="button"
+            disabled={rowsLocked}
+            aria-label={isBlankName(block) ? accessibleName(block) : undefined}
+            aria-pressed={isSelected}
+            class="flex min-w-0 flex-1 items-center gap-1.5 rounded py-1 pr-2 text-left text-sm"
+            onclick={(event) => {
+              activateRow(event, address);
+            }}
+          >
+            <FolderIcon aria-hidden="true" class="size-4 shrink-0" />
+            <span class="min-w-0 truncate">{blockName(block)}</span>
+          </button>
+        {/if}
       </div>
       {#if expanded && (block.children.length > 0 || (!groupDraft?.span && groupDraft?.address.join(".") === `${key}.0`))}
         <div class="ml-3 border-l border-sidebar-border pl-2">
@@ -568,31 +839,36 @@
         data-open={activePath === block.path ? "" : undefined}
         data-selected={isSelected ? "" : undefined}
         data-row-address={key}
-        draggable={!rowsLocked}
+        draggable={!treeKeysLocked}
         data-highlighted={highlighted === key ? "" : undefined}
       >
-        <button
-          type="button"
-          disabled={rowsLocked}
-          aria-current={activePath === block.path ? "true" : undefined}
-          aria-pressed={isSelected}
-          title={block.path}
-          class="flex min-w-0 flex-1 items-center gap-1.5 rounded py-1 text-left text-sm aria-current:font-semibold"
-          onclick={(event) => {
-            activateRow(event, address);
-          }}
-          ondblclick={(event) => {
-            if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openText(block.path);
-          }}
-        >
-          <FileTextIcon aria-hidden="true" class="size-4 shrink-0" />
-          <span class="min-w-0 truncate">{chapterName(block.path)}</span>
-        </button>
+        {#if renaming}
+          {@render renameInput(block)}
+        {:else}
+          <button
+            type="button"
+            disabled={rowsLocked}
+            aria-current={activePath === block.path ? "true" : undefined}
+            aria-label={isBlankName(block) ? accessibleName(block) : undefined}
+            aria-pressed={isSelected}
+            title={block.path}
+            class="flex min-w-0 flex-1 items-center gap-1.5 rounded py-1 text-left text-sm aria-current:font-semibold"
+            onclick={(event) => {
+              activateRow(event, address);
+            }}
+            ondblclick={(event) => {
+              if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openText(block.path);
+            }}
+          >
+            <FileTextIcon aria-hidden="true" class="size-4 shrink-0" />
+            <span class="min-w-0 truncate">{blockName(block)}</span>
+          </button>
+        {/if}
         <input
           type="checkbox"
           class="shrink-0"
-          title={localization.t("project.export", { chapter: chapterName(block.path) })}
-          aria-label={localization.t("project.export", { chapter: chapterName(block.path) })}
+          title={localization.t("project.export", { chapter: accessibleName(block) })}
+          aria-label={localization.t("project.export", { chapter: accessibleName(block) })}
           disabled={rowsLocked}
           checked={exportChanges.get(block.path) ?? block.export}
           onchange={(event) => {
@@ -631,6 +907,11 @@
     }
   }}
 >
+  {#if renameOpen}
+    <div id={renameStatusID} role="status" aria-atomic="true" class="sr-only">
+      {renameMessage}
+    </div>
+  {/if}
   {#if blockedDrag}
     <div aria-hidden="true" class="pointer-events-none sticky top-1/2 z-10 flex h-0 justify-center">
       <TriangleAlertIcon

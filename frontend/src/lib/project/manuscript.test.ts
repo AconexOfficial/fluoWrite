@@ -1,20 +1,30 @@
 import { describe, expect, it } from "vitest";
 import {
+  blockName,
+  blockNameForPath,
+  deserializeManifest,
   groupSpan,
   insertionAnchorFor,
   nextBlockAddress,
   type ManuscriptBlock,
 } from "./manuscript";
+import type { Manifest } from "../../../bindings/fluowrite/backend/internal/project/models";
+
+const groupID = "11111111-1111-4111-8111-111111111111";
+const openingID = "22222222-2222-4222-8222-222222222222";
+const arrivalID = "33333333-3333-4333-8333-333333333333";
+const emptyGroupID = "44444444-4444-4444-8444-444444444444";
 
 describe("nextBlockAddress", () => {
   const manuscript: ManuscriptBlock[] = [
-    { type: "markdown", path: "content/Opening.md", export: true },
+    { type: "markdown", id: openingID, path: "content/Opening.md", export: true },
     {
       type: "group",
+      id: groupID,
       title: "Part One",
       children: [
-        { type: "markdown", path: "content/Arrival.md", export: true },
-        { type: "group", title: "Empty Group", children: [] },
+        { type: "markdown", id: arrivalID, path: "content/Arrival.md", export: true },
+        { type: "group", id: emptyGroupID, title: "Empty Group", children: [] },
       ],
     },
   ];
@@ -69,5 +79,60 @@ describe("insertionAnchorFor", () => {
     },
   ])("uses the shallowest last selected row for $selected", ({ selected, expected }) => {
     expect(insertionAnchorFor(selected)).toEqual(expected);
+  });
+});
+
+describe("deserializeManifest", () => {
+  it("keeps version 2 IDs and optional Text titles", () => {
+    const manifest: Manifest = {
+      version: 2,
+      lastSaved: "2026-11-30T00:00:00Z",
+      title: "Lantern Test",
+      manuscript: [
+        {
+          id: groupID,
+          type: "group",
+          title: "Part One",
+          children: [
+            {
+              id: openingID,
+              type: "markdown",
+              title: "Opening Scene",
+              path: "content/Text 1.md",
+              export: true,
+            },
+            { id: arrivalID, type: "markdown", path: "content/Text 2.md", export: false },
+            {
+              id: emptyGroupID,
+              type: "markdown",
+              title: " ",
+              path: "content/Text 3.md",
+              export: true,
+            },
+          ],
+        },
+      ],
+    };
+
+    const project = deserializeManifest(manifest);
+    const group = project.manuscript[0];
+    expect(group).toMatchObject({ id: groupID, type: "group", title: "Part One" });
+    if (group?.type !== "group") throw new Error("Missing group fixture");
+    expect(group.children.map((block) => block.id)).toEqual([openingID, arrivalID, emptyGroupID]);
+    expect(group.children.map(blockName)).toEqual(["Opening Scene", "Text 2", " "]);
+    expect(blockNameForPath(project.manuscript, "content/Text 1.md")).toBe("Opening Scene");
+    expect(blockNameForPath(project.manuscript, "content/Text 2.md")).toBe("Text 2");
+    expect(blockNameForPath(project.manuscript, "content/Missing.md")).toBeUndefined();
+  });
+
+  it("rejects version 2 blocks without IDs", () => {
+    const manifest = {
+      version: 2,
+      lastSaved: "2026-11-30T00:00:00Z",
+      title: "Lantern Test",
+      manuscript: [{ type: "markdown", path: "content/Text.md", export: true }],
+    } as unknown as Manifest;
+
+    expect(() => deserializeManifest(manifest)).toThrow("Invalid manuscript block");
   });
 });

@@ -67,6 +67,7 @@ vi.mock("../../bindings/fluowrite/backend/services/projectservice", () => ({
   NewProject: vi.fn(),
   OpenProject: mocks.openProject,
   ReadChapter: mocks.readChapter,
+  RenameManuscriptBlock: vi.fn(),
   SaveProject: vi.fn(),
 }));
 
@@ -112,7 +113,7 @@ describe("App restore wiring", () => {
     expect(mocks.closeWindow).not.toHaveBeenCalled();
 
     resolveOpen?.({
-      version: 1,
+      version: 2,
       lastSaved: "2026-11-30T00:00:00Z",
       title: "Lantern Test",
       manuscript: [],
