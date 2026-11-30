@@ -1,0 +1,15 @@
+{
+  "setDefaultAgent": false,
+  "replaceBuiltinSubagents": false,
+  "backgroundJobs": { "mode": "off" },
+  "sessionPresetRouting": false,
+  "tui": false,
+  "autoUpdate": false,
+  "interview": { "enabled": false },
+  "marketplace": { "enabled": false },
+  "disabled_agents": ["observer", "explorer", "oracle", "designer", "fixer", "council"],
+  "disabled_mcps": ["context7", "gh_grep"],
+  "disabled_commands": ["deepwork", "reflect", "preset"],
+  "disabled_skills": ["deepwork", "reflect"],
+  "disabled_hooks": ["phase-reminder", "deepwork-goal"]
+}
