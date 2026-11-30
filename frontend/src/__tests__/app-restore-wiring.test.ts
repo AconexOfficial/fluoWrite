@@ -67,6 +67,7 @@ vi.mock("../../bindings/fluowrite/backend/services/projectservice", () => ({
   NewProject: vi.fn(),
   OpenProject: mocks.openProject,
   ReadChapter: mocks.readChapter,
+  RenameManuscriptBlock: vi.fn(),
   SaveProject: vi.fn(),
 }));
 

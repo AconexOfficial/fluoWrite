@@ -47,6 +47,22 @@ export function blockName(block: ManuscriptBlock): string {
   return block.title ?? chapterName(block.path);
 }
 
+/** Returns the display name of the Text at path, or undefined when it is not listed. */
+export function blockNameForPath(
+  blocks: readonly ManuscriptBlock[],
+  path: string,
+): string | undefined {
+  for (const block of blocks) {
+    if (block.type === "markdown") {
+      if (block.path === path) return blockName(block);
+      continue;
+    }
+    const nested = blockNameForPath(block.children, path);
+    if (nested !== undefined) return nested;
+  }
+  return undefined;
+}
+
 export function firstChapter(blocks: readonly ManuscriptBlock[]): string | undefined {
   for (const block of blocks) {
     if (block.type === "markdown") return block.path;

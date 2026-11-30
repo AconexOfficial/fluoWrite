@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blockName,
+  blockNameForPath,
   deserializeManifest,
   groupSpan,
   insertionAnchorFor,
@@ -119,6 +120,9 @@ describe("deserializeManifest", () => {
     if (group?.type !== "group") throw new Error("Missing group fixture");
     expect(group.children.map((block) => block.id)).toEqual([openingID, arrivalID, emptyGroupID]);
     expect(group.children.map(blockName)).toEqual(["Opening Scene", "Text 2", " "]);
+    expect(blockNameForPath(project.manuscript, "content/Text 1.md")).toBe("Opening Scene");
+    expect(blockNameForPath(project.manuscript, "content/Text 2.md")).toBe("Text 2");
+    expect(blockNameForPath(project.manuscript, "content/Missing.md")).toBeUndefined();
   });
 
   it("rejects version 2 blocks without IDs", () => {

@@ -31,6 +31,7 @@
     NewProject,
     OpenProject,
     ReadChapter,
+    RenameManuscriptBlock,
     SaveProject,
   } from "../bindings/fluowrite/backend/services/projectservice";
   import type { ProjectNameSnapshot } from "../bindings/fluowrite/backend/services/models";
@@ -45,9 +46,11 @@
   import MarkdownEditor from "$lib/project/MarkdownEditor.svelte";
   import NewProjectDialog from "$lib/project/NewProjectDialog.svelte";
   import OpenProjectDialog from "$lib/project/OpenProjectDialog.svelte";
+  import RenameFailureDialog from "$lib/project/RenameFailureDialog.svelte";
   import UnsavedDialog from "$lib/project/UnsavedDialog.svelte";
   import {
     blockAt,
+    blockNameForPath,
     chapterName,
     deserializeManifest,
     firstChapter,
@@ -68,6 +71,7 @@
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
   import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
+  import { deferredRenameCloseDecision } from "$lib/project/rename";
   import {
     createRestoreCloseGuard,
     openAndActivateProject,
@@ -97,6 +101,7 @@
   }>();
   let appNotice = $state<{ show: (category: StatusCategory, text: string) => void }>();
   let tree = $state<{
+    cancelRename: (restoreFocus?: boolean) => void;
     expandParent: (address: readonly number[]) => void;
     revealInsertion: (address: readonly number[]) => void;
     revealGrouping: (span: GroupSpan) => void;
@@ -105,6 +110,9 @@
       reveal: number[] | undefined,
     ) => void;
   }>();
+  let renameBusy = $state(false);
+  let closeAfterRename = $state(false);
+  let renameFailure = $state<string>();
   const exportChanges = new SvelteMap<string, boolean>();
   const exportTargets = $derived.by(() => {
     const targets = new SvelteMap<string, boolean>();
@@ -136,6 +144,13 @@
       exportChanges.size > 0 ||
       saveFailed,
   );
+  const editorLabel = $derived.by(() => {
+    if (!chapter) return "";
+    const name = project ? blockNameForPath(project.manuscript, chapter.path) : undefined;
+    if (name !== undefined && name.trim() !== "") return name;
+    if (name !== undefined) return localization.t("manuscript.blankTextName");
+    return chapterName(chapter.path);
+  });
 
   async function loadChapter(path: string): Promise<void> {
     chapter = chapterDraft(path, await ReadChapter(path));
@@ -210,6 +225,14 @@
     });
   }
 
+  async function renameBlock(id: string, title: string): Promise<boolean> {
+    if (!project) return false;
+    return runProjectOperation(async () => {
+      const renamed = await RenameManuscriptBlock({ id, title });
+      project = deserializeManifest(renamed);
+    });
+  }
+
   async function moveBlock(
     { target, position }: ManuscriptMove,
     reveal: boolean,
@@ -274,6 +297,10 @@
   }
 
   async function activateProject(opened: Manifest, folder: string): Promise<void> {
+    tree?.cancelRename(false);
+    renameBusy = false;
+    closeAfterRename = false;
+    renameFailure = undefined;
     project = deserializeManifest(opened);
     chapter = undefined;
     selectedBlocks = [];
@@ -290,6 +317,8 @@
     folder: (opened: Manifest) => string,
     options: { ignoreOpenFailure?: boolean } = {},
   ): Promise<void> {
+    if (renameBusy || renameFailure !== undefined) return;
+    tree?.cancelRename(false);
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
       await openAndActivateProject({
@@ -301,6 +330,8 @@
   }
 
   function showNewProject(): void {
+    if (renameBusy || renameFailure !== undefined) return;
+    tree?.cancelRename(false);
     projectDialog = "new";
     nameSnapshot = undefined;
     lateConflicts = [];
@@ -325,6 +356,8 @@
   }
 
   function showOpenProject(): void {
+    if (renameBusy || renameFailure !== undefined) return;
+    tree?.cancelRename(false);
     projectDialog = "open";
     availableProjects = undefined;
     void runProjectOperation(async () => {
@@ -410,8 +443,38 @@
     }
   }
 
+  function handleRenameSettled(saved: boolean): void {
+    if (!closeAfterRename) return;
+    closeAfterRename = false;
+    tree?.cancelRename(false);
+    if (deferredRenameCloseDecision(saved) === "acknowledge") {
+      renameFailure = projectError;
+      return;
+    }
+    continueClose();
+  }
+
+  function acknowledgeRenameFailure(): void {
+    if (renameFailure === undefined) return;
+    renameFailure = undefined;
+    // Resume the normal quit path so clean projects close and dirty chapters
+    // still reach the existing unsaved-changes prompt.
+    continueClose();
+  }
+
   function requestClose(): void {
     if (closeGuard.shouldDeferClose()) return;
+    if (renameFailure !== undefined) return;
+    if (renameBusy) {
+      closeAfterRename = true;
+      return;
+    }
+    continueClose();
+  }
+
+  function continueClose(): void {
+    if (renameFailure !== undefined) return;
+    tree?.cancelRename(false);
     if (projectBusy) return;
     if (projectDialog) {
       closeProjectDialog();
@@ -438,17 +501,19 @@
     )
       return;
     event.preventDefault();
-    if (!projectDialog) void runProjectOperation(persistProject);
+    if (!projectDialog && renameFailure === undefined) void runProjectOperation(persistProject);
   }
 
-  async function runProjectOperation(operation: () => Promise<void>): Promise<void> {
-    if (projectBusy) return;
+  async function runProjectOperation(operation: () => Promise<void>): Promise<boolean> {
+    if (projectBusy) return false;
     projectBusy = true;
     projectError = "";
     try {
       await operation();
+      return true;
     } catch (error) {
       projectError = error instanceof Error ? error.message : String(error);
+      return false;
     } finally {
       projectBusy = false;
     }
@@ -618,6 +683,9 @@
           }}
           {exportChanges}
           {setExport}
+          {renameBlock}
+          onRenameSettled={handleRenameSettled}
+          bind:renameBusy
         />
       {/key}
     {/if}
@@ -632,7 +700,7 @@
     {#key editorKey}
       <MarkdownEditor
         text={chapter.text}
-        label={chapterName(chapter.path)}
+        label={editorLabel}
         locked={projectBusy || projectDialog !== undefined}
         edit={(text: string) => {
           if (chapter) chapter.text = editDraft(chapter, text);
@@ -676,6 +744,12 @@
     choose={confirmDeletion}
   />
 {/if}
+
+<RenameFailureDialog
+  open={renameFailure !== undefined}
+  message={renameFailure ?? ""}
+  acknowledge={acknowledgeRenameFailure}
+/>
 
 {#if projectDialog === "new"}
   <NewProjectDialog
