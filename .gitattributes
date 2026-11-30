@@ -1,3 +1,10 @@
+# Normalize text files to LF in the repository and in checkouts.
+* text=auto eol=lf
+
+# Windows command scripts require CRLF line endings.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
 # Wails generates bindings with LF line endings on every platform.
 frontend/bindings/** text eol=lf
 
