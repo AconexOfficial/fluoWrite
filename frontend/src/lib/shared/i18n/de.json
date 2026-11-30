@@ -1,10 +1,10 @@
 {
   "project.menu": "Projekt",
-  "project.open": "Projekt öffnen…",
+  "project.open": "Projekt öffnen",
   "project.openTitle": "Projekt öffnen",
   "project.loading": "Projekte werden geladen…",
   "project.empty": "Keine Projekte gefunden.",
-  "project.new": "Neues Projekt…",
+  "project.new": "Neues Projekt",
   "project.newTitle": "Neues Projekt",
   "project.title": "Projektname",
   "project.nameExists": "Projekt existiert bereits",
