@@ -26,6 +26,16 @@ export function AddManuscriptBlock(request: project$0.BlockCreation): $Cancellab
 }
 
 /**
+ * CloseProject closes the active project and returns the app to its no-project
+ * workspace. It is idempotent: closing with no active project succeeds without
+ * changes. A folder handle release failure is reported in the result as a
+ * warning because the active project has still been cleared.
+ */
+export function CloseProject(): $CancellablePromise<$models.ProjectCloseResult> {
+    return $Call.ByID(723463451);
+}
+
+/**
  * ConfirmClose allows the window to close after the frontend handles pending edits.
  */
 export function ConfirmClose(): $CancellablePromise<void> {

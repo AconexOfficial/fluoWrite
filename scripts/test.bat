@@ -176,5 +176,12 @@ if errorlevel 1 (
     exit /b 1
 )
 echo Running backend tests with the race detector in Linux Docker...
-docker run --rm --mount "type=bind,source=%CD%,target=/source,readonly" --mount "type=volume,source=fluowrite-local-go-mod,target=/go/pkg/mod" --mount "type=volume,source=fluowrite-local-go-cache,target=/root/.cache/go-build" -w /source golang:1.26.11-trixie go test -race ./backend/...
+set "RACE_IMAGE=fluowrite-local-race:go1.26.11"
+docker build --quiet --tag "!RACE_IMAGE!" --file build/docker/Dockerfile.race build/docker
+if errorlevel 1 (
+    echo Failed to build the backend race-test image.
+    set "GO_STATUS=FAIL (race image build failed)"
+    exit /b 1
+)
+docker run --rm --mount "type=bind,source=%CD%,target=/source,readonly" --mount "type=volume,source=fluowrite-local-go-mod,target=/go/pkg/mod" --mount "type=volume,source=fluowrite-local-go-cache,target=/root/.cache/go-build" -w /source "!RACE_IMAGE!" go test -race ./backend/...
 exit /b %ERRORLEVEL%
