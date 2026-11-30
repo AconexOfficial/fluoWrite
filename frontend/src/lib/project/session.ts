@@ -1,4 +1,5 @@
 import type { Manifest } from "../../../bindings/fluowrite/backend/internal/project/models";
+import type { ProjectCloseResult } from "../../../bindings/fluowrite/backend/services/models";
 
 /**
  * Versioned WebView storage key for the project folder remembered at the last
@@ -132,6 +133,57 @@ export async function openAndActivateProject(sequence: ProjectOpenSequence): Pro
     return;
   }
   await sequence.activate(opened);
+}
+
+/** Steps for an interactive close that returns to the no-project workspace. */
+export interface ProjectCloseSequence {
+  transition: () => Promise<boolean>;
+  close: () => Promise<ProjectCloseResult>;
+  reset: (warning: string) => void;
+}
+
+// CloseProject is idempotent, so one retry recovers when the backend committed
+// but its IPC response was lost.
+const maxProjectCloseAttempts = 2;
+
+/**
+ * Reports that every bounded CloseProject attempt failed to produce a response.
+ * The backend may still have committed, so callers must keep the workspace,
+ * preserve the draft, and treat the close as uncertain rather than as a save
+ * failure.
+ */
+export class ProjectCloseUnconfirmedError extends Error {
+  constructor(cause: unknown) {
+    super("Project close could not be confirmed", { cause });
+    this.name = "ProjectCloseUnconfirmedError";
+  }
+}
+
+async function requestProjectClose(
+  close: () => Promise<ProjectCloseResult>,
+): Promise<ProjectCloseResult> {
+  let lastError: unknown = new Error("Project close was not attempted");
+  for (let attempt = 0; attempt < maxProjectCloseAttempts; attempt++) {
+    try {
+      return await close();
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new ProjectCloseUnconfirmedError(lastError);
+}
+
+/**
+ * Runs a close of the active project without quitting. Canceling or failing to
+ * save leaves the workspace untouched. Because the draft has already been saved
+ * or explicitly discarded, a lost close response is retried once. The reset
+ * callback runs only after a confirmed close and outside the retry, so a
+ * presentation failure is neither retried nor mistaken for a lost response.
+ */
+export async function runProjectClose(sequence: ProjectCloseSequence): Promise<void> {
+  if (!(await sequence.transition())) return;
+  const result = await requestProjectClose(sequence.close);
+  sequence.reset(result.warning);
 }
 
 /** Steps for an approved quit after unsaved changes have been resolved. */

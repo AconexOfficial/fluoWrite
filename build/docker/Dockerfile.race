@@ -1,0 +1,17 @@
+# Backend race-test image for Linux.
+#
+# backend/services imports Wails, so the test binary links the default Linux
+# GTK 4 / WebKitGTK 6.0 backend even though the tests themselves are GUI-free.
+# Install the same Debian development baseline as Dockerfile.cross.
+#
+# Usage:
+#   docker build --tag fluowrite-local-race:go1.26.11 \
+#       --file build/docker/Dockerfile.race build/docker
+#   docker run --rm -v "$PWD:/source" -w /source \
+#       fluowrite-local-race:go1.26.11 go test -race ./backend/...
+
+FROM golang:1.26.11-trixie
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev \
+    && rm -rf /var/lib/apt/lists/*

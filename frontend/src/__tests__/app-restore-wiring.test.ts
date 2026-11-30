@@ -58,6 +58,7 @@ vi.mock("@wailsio/runtime", () => ({
 
 vi.mock("../../bindings/fluowrite/backend/services/projectservice", () => ({
   AddManuscriptBlock: vi.fn(),
+  CloseProject: vi.fn(),
   ConfirmClose: mocks.confirmClose,
   DeleteManuscriptBlocks: vi.fn(),
   GetProjectNameSnapshot: vi.fn(),

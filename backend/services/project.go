@@ -18,6 +18,15 @@ import (
 
 var errNoProject = errors.New("no project is open")
 
+// ProjectCloseResult reports the outcome of an interactive project close.
+// Warning is empty when the project folder handle was released cleanly. When
+// releasing the handle fails after the active project has still been cleared,
+// Warning describes that failure so the frontend can leave the workspace and
+// surface it without mistaking a completed close for a transport failure.
+type ProjectCloseResult struct {
+	Warning string `json:"warning"`
+}
+
 // ProjectNameSnapshot contains the library path and names occupied when the dialog opens.
 type ProjectNameSnapshot struct {
 	Directory       string   `json:"directory"`
@@ -117,16 +126,20 @@ func (service *ProjectService) NewProject(ctx context.Context, title string) (*p
 	return service.activate(created)
 }
 
+// CloseProject closes the active project and returns the app to its no-project
+// workspace. It is idempotent: closing with no active project succeeds without
+// changes. A folder handle release failure is reported in the result as a
+// warning because the active project has still been cleared.
+func (service *ProjectService) CloseProject() (ProjectCloseResult, error) {
+	return service.closeWithRelease((*project.Project).Close)
+}
+
 // ServiceShutdown closes the active project when Wails shuts down.
 func (service *ProjectService) ServiceShutdown() error {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
 
-	if service.active == nil {
-		return nil
-	}
-	err := service.active.Close()
-	service.active = nil
+	err := service.releaseActive((*project.Project).Close)
 	if err != nil {
 		return fmt.Errorf("release active project: %w", err)
 	}
@@ -272,6 +285,42 @@ func (service *ProjectService) DeleteManuscriptBlocks(
 	}
 
 	return deleted, nil
+}
+
+// closeWithRelease runs one completed interactive close with the given folder
+// release function. A release failure becomes a warning rather than an error.
+func (service *ProjectService) closeWithRelease(closeFolder func(*project.Project) error) (ProjectCloseResult, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	return closeResult(service.releaseActive(closeFolder)), nil
+}
+
+// closeResult converts a project release error into the result of an
+// interactive close. The close completes at the IPC boundary; a release failure
+// is reported as a warning so the frontend can leave the workspace without
+// mistaking it for a transport failure.
+func closeResult(releaseErr error) ProjectCloseResult {
+	if releaseErr == nil {
+		return ProjectCloseResult{}
+	}
+
+	return ProjectCloseResult{Warning: "release active project: " + releaseErr.Error()}
+}
+
+// releaseActive closes and clears the active project using closeFolder. A
+// completed close always clears the active project, even when the folder handle
+// release reports an error; that error is returned so callers can fail a
+// shutdown or report an interactive close warning. The caller must hold
+// service.mutex.
+func (service *ProjectService) releaseActive(closeFolder func(*project.Project) error) error {
+	if service.active == nil {
+		return nil
+	}
+	err := closeFolder(service.active)
+	service.active = nil
+
+	return err
 }
 
 func (service *ProjectService) activate(opened *project.Project) (*project.Manifest, error) {

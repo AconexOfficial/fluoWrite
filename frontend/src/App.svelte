@@ -22,6 +22,7 @@
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import {
     AddManuscriptBlock,
+    CloseProject,
     ConfirmClose,
     DeleteManuscriptBlocks,
     GetProjectNameSnapshot,
@@ -73,15 +74,18 @@
   import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
   import { deferredRenameCloseDecision } from "$lib/project/rename";
   import {
+    ProjectCloseUnconfirmedError,
     createRestoreCloseGuard,
     openAndActivateProject,
     readActiveProjectFolder,
     runApprovedQuit,
+    runProjectClose,
     writeActiveProjectFolder,
   } from "$lib/project/session";
 
   let project = $state<ProjectManifest | null>(null);
   let projectBusy = $state(false);
+  let closeUncertain = $state(false);
   let projectError = $state("");
   let projectDialog = $state<"new" | "open">();
   let nameSnapshot = $state<ProjectNameSnapshot>();
@@ -144,6 +148,7 @@
       exportChanges.size > 0 ||
       saveFailed,
   );
+  const workspaceLocked = $derived(projectBusy || closeUncertain);
   const editorLabel = $derived.by(() => {
     if (!chapter) return "";
     const name = project ? blockNameForPath(project.manuscript, chapter.path) : undefined;
@@ -167,7 +172,7 @@
   }
 
   function startGroup(): void {
-    if (!project || projectBusy || groupDraft) return;
+    if (!project || workspaceLocked || groupDraft) return;
     groupDraft = {
       address: nextBlockAddress(project.manuscript, insertionAnchor, multipleSelected),
       title: "",
@@ -176,7 +181,7 @@
   }
 
   function startGrouping(): void {
-    if (!project || projectBusy || groupDraft || !grouping) return;
+    if (!project || workspaceLocked || groupDraft || !grouping) return;
     groupDraft = { address: grouping.address, title: "", span: grouping };
     tree?.expandParent(grouping.address);
   }
@@ -256,7 +261,8 @@
   }
 
   async function deleteSelection(): Promise<void> {
-    if (!project || projectDialog || groupDraft || selectedBlocks.length === 0) return;
+    if (!project || workspaceLocked || projectDialog || groupDraft || selectedBlocks.length === 0)
+      return;
     await runProjectOperation(async () => {
       const addresses = $state.snapshot(selectedBlocks);
       const paths = Array.from(exportTargets.keys());
@@ -296,20 +302,64 @@
     resolve?.(confirmed);
   }
 
-  async function activateProject(opened: Manifest, folder: string): Promise<void> {
+  /**
+   * Clears every field owned by the active project. Activation and closing reuse
+   * it so no stale chapter, selection, export, or rename state survives a
+   * project boundary.
+   */
+  function resetWorkspace(): void {
     tree?.cancelRename(false);
     renameBusy = false;
     closeAfterRename = false;
     renameFailure = undefined;
-    project = deserializeManifest(opened);
+    closeUncertain = false;
+    project = null;
     chapter = undefined;
     selectedBlocks = [];
     groupDraft = undefined;
     resetPendingChanges();
-    activeFolder = folder;
+    activeFolder = undefined;
     closeProjectDialog();
+  }
+
+  async function activateProject(opened: Manifest, folder: string): Promise<void> {
+    resetWorkspace();
+    project = deserializeManifest(opened);
+    activeFolder = folder;
     const path = firstChapter(project.manuscript);
     if (path !== undefined) await loadChapter(path);
+  }
+
+  async function closeProject(): Promise<void> {
+    if (!project || projectBusy || renameBusy || renameFailure !== undefined) return;
+    tree?.cancelRename(false);
+    await runProjectOperation(
+      async () => {
+        try {
+          await runProjectClose({
+            transition: allowTransition,
+            close: () => CloseProject(),
+            reset: (warning) => {
+              resetWorkspace();
+              writeActiveProjectFolder(undefined);
+              if (warning) {
+                appNotice?.show(
+                  "warning",
+                  localization.t("project.closeWarning", { error: warning }),
+                );
+              }
+            },
+          });
+        } catch (error) {
+          // Only an unanswered IPC close means the backend may have committed.
+          // Save and reset failures keep the editor editable and saveable.
+          if (!(error instanceof ProjectCloseUnconfirmedError)) throw error;
+          closeUncertain = true;
+          throw error;
+        }
+      },
+      { allowCloseUncertain: true },
+    );
   }
 
   async function switchProject(
@@ -317,7 +367,7 @@
     folder: (opened: Manifest) => string,
     options: { ignoreOpenFailure?: boolean } = {},
   ): Promise<void> {
-    if (renameBusy || renameFailure !== undefined) return;
+    if (closeUncertain || renameBusy || renameFailure !== undefined) return;
     tree?.cancelRename(false);
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
@@ -330,7 +380,7 @@
   }
 
   function showNewProject(): void {
-    if (renameBusy || renameFailure !== undefined) return;
+    if (closeUncertain || renameBusy || renameFailure !== undefined) return;
     tree?.cancelRename(false);
     projectDialog = "new";
     nameSnapshot = undefined;
@@ -356,7 +406,7 @@
   }
 
   function showOpenProject(): void {
-    if (renameBusy || renameFailure !== undefined) return;
+    if (closeUncertain || renameBusy || renameFailure !== undefined) return;
     tree?.cancelRename(false);
     projectDialog = "open";
     availableProjects = undefined;
@@ -366,6 +416,7 @@
   }
 
   function openLibraryProject(folder: string): void {
+    if (closeUncertain) return;
     if (folder === activeFolder) {
       closeProjectDialog();
       return;
@@ -392,6 +443,7 @@
   }
 
   function toggleBulkExport(): void {
+    if (workspaceLocked) return;
     const include = !allIncluded;
     for (const [path, original] of exportTargets) setExport(path, original, include);
   }
@@ -480,16 +532,19 @@
       closeProjectDialog();
       return;
     }
-    void runProjectOperation(async () => {
-      await runApprovedQuit({
-        transition: allowTransition,
-        rememberActiveProject: () => {
-          writeActiveProjectFolder(activeFolder);
-        },
-        confirmClose: () => ConfirmClose(),
-        closeWindow: () => Window.Close(),
-      });
-    });
+    void runProjectOperation(
+      async () => {
+        await runApprovedQuit({
+          transition: allowTransition,
+          rememberActiveProject: () => {
+            writeActiveProjectFolder(activeFolder);
+          },
+          confirmClose: () => ConfirmClose(),
+          closeWindow: () => Window.Close(),
+        });
+      },
+      { allowCloseUncertain: true },
+    );
   }
 
   function handleSaveShortcut(event: KeyboardEvent): void {
@@ -501,11 +556,15 @@
     )
       return;
     event.preventDefault();
-    if (!projectDialog && renameFailure === undefined) void runProjectOperation(persistProject);
+    if (!projectDialog && !closeUncertain && renameFailure === undefined)
+      void runProjectOperation(persistProject);
   }
 
-  async function runProjectOperation(operation: () => Promise<void>): Promise<boolean> {
-    if (projectBusy) return false;
+  async function runProjectOperation(
+    operation: () => Promise<void>,
+    options: { allowCloseUncertain?: boolean } = {},
+  ): Promise<boolean> {
+    if (projectBusy || (closeUncertain && !options.allowCloseUncertain)) return false;
     projectBusy = true;
     projectError = "";
     try {
@@ -581,7 +640,10 @@
       openProject={showOpenProject}
       newProject={showNewProject}
       saveProject={() => void runProjectOperation(persistProject)}
-      canSave={project !== null}
+      closeProject={() => void closeProject()}
+      canChangeProject={!closeUncertain}
+      canSave={project !== null && !closeUncertain}
+      canClose={project !== null && !renameBusy && renameFailure === undefined}
       shortcut={windowBridge.isMac() ? "⌘S" : "Ctrl+S"}
     />
     <SettingsMenu {theme} />
@@ -621,7 +683,7 @@
     </span>
     {#if layout.activeRailId === "manuscript" && project}
       <ManuscriptAddMenu
-        disabled={projectBusy || groupDraft !== undefined}
+        disabled={workspaceLocked || groupDraft !== undefined}
         primaryGroups={(grouping?.indices.length ?? 0) > 1}
         hasSelection={selectedBlocks.length > 0}
         canGroup={grouping !== undefined}
@@ -635,7 +697,7 @@
           class="ml-1 flex size-6 shrink-0 items-center justify-center rounded-md border border-sidebar-border hover:bg-sidebar-accent disabled:opacity-50"
           title={localization.t("manuscript.deleteSelection")}
           aria-label={localization.t("manuscript.deleteSelection")}
-          disabled={projectBusy || groupDraft !== undefined}
+          disabled={workspaceLocked || groupDraft !== undefined}
           onclick={() => void deleteSelection()}
         >
           <MinusIcon class="size-4" />
@@ -646,7 +708,7 @@
         class="mx-2 shrink-0"
         title={localization.t("manuscript.bulkExport")}
         aria-label={localization.t("manuscript.bulkExport")}
-        disabled={projectBusy || groupDraft !== undefined || exportTargets.size === 0}
+        disabled={workspaceLocked || groupDraft !== undefined || exportTargets.size === 0}
         checked={allIncluded}
         indeterminate={includedCount > 0 && !allIncluded}
         onchange={toggleBulkExport}
@@ -662,7 +724,7 @@
           blocks={project.manuscript}
           selected={selectedBlocks}
           activePath={chapter?.path}
-          busy={projectBusy}
+          busy={workspaceLocked}
           {groupDraft}
           editGroup={(title: string) => {
             if (groupDraft) groupDraft.title = title;
@@ -691,7 +753,16 @@
     {/if}
   {/snippet}
 
-  {#if projectError && !projectDialog}
+  {#if closeUncertain}
+    <div role="alert" class="border-b p-3 text-sm text-destructive">
+      {localization.t("project.closeUncertain")}
+      {#if projectError}
+        <span class="block text-xs">
+          {localization.t("project.failed")}: {projectError}
+        </span>
+      {/if}
+    </div>
+  {:else if projectError && !projectDialog}
     <div role="alert" class="border-b p-3 text-sm text-destructive">
       {localization.t("project.failed")}: {projectError}
     </div>
@@ -701,7 +772,7 @@
       <MarkdownEditor
         text={chapter.text}
         label={editorLabel}
-        locked={projectBusy || projectDialog !== undefined}
+        locked={workspaceLocked || projectDialog !== undefined}
         edit={(text: string) => {
           if (chapter) chapter.text = editDraft(chapter, text);
         }}

@@ -6,14 +6,20 @@
     openProject,
     newProject,
     saveProject,
+    closeProject,
+    canChangeProject,
     canSave,
+    canClose,
     shortcut,
     busy,
   }: {
     openProject: () => void;
     newProject: () => void;
     saveProject: () => void;
+    closeProject: () => void;
+    canChangeProject: boolean;
     canSave: boolean;
+    canClose: boolean;
     shortcut: string;
     busy: boolean;
   } = $props();
@@ -33,14 +39,14 @@
       class="z-50 min-w-40 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
     >
       <DropdownMenu.Item
-        disabled={busy}
+        disabled={busy || !canChangeProject}
         onSelect={newProject}
         class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
       >
         {localization.t("project.new")}
       </DropdownMenu.Item>
       <DropdownMenu.Item
-        disabled={busy}
+        disabled={busy || !canChangeProject}
         onSelect={openProject}
         class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
       >
@@ -53,6 +59,13 @@
       >
         {localization.t("project.save")}
         <kbd class="text-xs text-muted-foreground">{shortcut}</kbd>
+      </DropdownMenu.Item>
+      <DropdownMenu.Item
+        disabled={busy || !canClose}
+        onSelect={closeProject}
+        class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+      >
+        {localization.t("project.close")}
       </DropdownMenu.Item>
     </DropdownMenu.Content>
   </DropdownMenu.Portal>

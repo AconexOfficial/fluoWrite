@@ -7,5 +7,6 @@ export {
 };
 
 export type {
+    ProjectCloseResult,
     ProjectNameSnapshot
 } from "./models.js";
