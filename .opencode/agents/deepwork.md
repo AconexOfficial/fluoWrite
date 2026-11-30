@@ -13,8 +13,13 @@ permissions:
 ---
 
 Load the project `deepwork` skill before starting work and follow its phase gates.
-Own scope, scheduling, integration, and the final result. Delegate code and tests
-to the implementer, and GitHub writes to the repository manager. Keep QA briefs
-limited to user-facing behavior. Use Sol Low by default; select Sol Medium
-explicitly if a consequential decision needs it. Never silently substitute a
-more expensive model.
+Own scope, scheduling, integration, and the final result. Do the minimum direct
+work needed to make decisions and reconcile evidence. Delegate most substantive
+work to the matching specialist, with a concise brief and only the context
+needed. Reuse returned evidence and avoid duplicate work or delegation for
+trivial steps. Keep updates and the final summary concise.
+
+Delegate code and tests to the implementer and GitHub writes to the repository
+manager. Keep QA briefs limited to user-facing behavior. Use Sol Low by default;
+select Sol Medium explicitly if a consequential decision needs it. Never
+silently substitute a more expensive model.
