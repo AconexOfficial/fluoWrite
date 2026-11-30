@@ -1,5 +1,7 @@
 <script lang="ts">
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+  import FileTextIcon from "@lucide/svelte/icons/file-text";
+  import FolderIcon from "@lucide/svelte/icons/folder";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import { tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
@@ -542,12 +544,13 @@
           type="button"
           disabled={rowsLocked}
           aria-pressed={isSelected}
-          class="min-w-0 flex-1 truncate rounded py-1 pr-2 text-left text-sm"
+          class="flex min-w-0 flex-1 items-center gap-1.5 rounded py-1 pr-2 text-left text-sm"
           onclick={(event) => {
             activateRow(event, address);
           }}
         >
-          {block.title}
+          <FolderIcon aria-hidden="true" class="size-4 shrink-0" />
+          <span class="min-w-0 truncate">{block.title}</span>
         </button>
       </div>
       {#if expanded && (block.children.length > 0 || (!groupDraft?.span && groupDraft?.address.join(".") === `${key}.0`))}
@@ -574,7 +577,7 @@
           aria-current={activePath === block.path ? "true" : undefined}
           aria-pressed={isSelected}
           title={block.path}
-          class="min-w-0 flex-1 truncate rounded py-1 text-left text-sm aria-current:font-semibold"
+          class="flex min-w-0 flex-1 items-center gap-1.5 rounded py-1 text-left text-sm aria-current:font-semibold"
           onclick={(event) => {
             activateRow(event, address);
           }}
@@ -582,7 +585,8 @@
             if (!event.ctrlKey && !event.metaKey && !event.shiftKey) openText(block.path);
           }}
         >
-          {chapterName(block.path)}
+          <FileTextIcon aria-hidden="true" class="size-4 shrink-0" />
+          <span class="min-w-0 truncate">{chapterName(block.path)}</span>
         </button>
         <input
           type="checkbox"
