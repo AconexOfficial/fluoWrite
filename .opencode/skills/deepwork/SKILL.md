@@ -17,7 +17,10 @@ normal Build agent. To use the configured primary model, also select
    Use `deepwork_explorer` or `deepwork_researcher` only for specific open
    questions. Send the plan to `deepwork_reviewer`; resolve blocking findings
    before implementation.
-3. Delegate bounded work to `deepwork_implementer`. Use native `subagent`
+3. When issue implementation is about to start, send `repository_manager`
+   the authorized start-work handoff for branch linkage and board status.
+   Track the returned branch locally before editing. Delegate bounded work
+   to `deepwork_implementer`. Use native `subagent`
    calls and completion reports; do not poll. Parallelize read-only work or
    disjoint write ownership. After each phase, run checks and ask the reviewer
    to inspect the result. Address blockers before moving on.
@@ -32,9 +35,7 @@ normal Build agent. To use the configured primary model, also select
    issues separate. Enable broader exploratory QA or independent issue filing
    only when requested. Use `repository_manager` as the sole GitHub writer for
     a run. Send the requested operation and its authorization, relevant issue
-    IDs, observed evidence, and unanswered questions. For issue creation,
-    include authorization to create the linked development branch. Track the
-    returned remote branch locally when implementation starts. Distinguish a
+    IDs, observed evidence, and unanswered questions. Distinguish a
     user request for an individual issue from standing authorization to file
     independent QA findings; only the latter gets the automatic QA footer.
     Return findings without filing authority as candidates. Do not repeat a

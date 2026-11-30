@@ -17,14 +17,7 @@ Track fluoWrite work in [GitHub Issues](https://github.com/AconexOfficial/fluoWr
 4. Always set both native issue fields, **Priority** and **Effort**, when creating an issue. Priority describes how soon the work matters; Effort estimates the implementation and verification work.
 5. Assign a fitting existing milestone. If none fits, create a milestone that describes a broad capability or outcome.
 6. Add the issue to the **fluoWrite** project, assign it to the current iteration, and set its status to **Backlog**.
-7. Create `issue/FW-<N>` from remote `main` as a linked branch in the issue's **Development** section. Use the FW number for the branch name and the GitHub issue number for the command:
-
-   ```powershell
-   gh issue develop <github-number> --base main --name issue/FW-<N> -R AconexOfficial/fluoWrite
-   gh issue develop <github-number> --list -R AconexOfficial/fluoWrite
-   ```
-
-   Check the linked branches before creating or retrying, and verify the expected branch afterward. If the remote branch already exists without a link, preserve it and report the pending link if it cannot be attached. Creating the link leaves the status at **Backlog**; move it to **Ready** when ready to start, **In progress** when implementation starts, and **In review** when the implementing PR opens.
+7. Leave the issue without a development branch until implementation starts.
 
 ### Priority and Effort
 
@@ -43,6 +36,17 @@ Track fluoWrite work in [GitHub Issues](https://github.com/AconexOfficial/fluoWr
 | Gigantic | A broad initiative with multiple independently deliverable outcomes; consider splitting it before scheduling. |
 
 Reassess the ratings when scope or impact changes. For historical issues, treat ratings as estimates; don't infer urgency merely because an issue was completed early.
+
+## Start Work on an Issue
+
+Move the issue to **Ready** when it is ready to start. When implementation actually begins, prepare `issue/FW-<N>` from remote `main` as a linked branch in the issue's **Development** section and move the issue to **In progress**. Use the FW number for the branch name and the GitHub issue number for the command:
+
+```powershell
+gh issue develop <github-number> --list -R AconexOfficial/fluoWrite
+gh issue develop <github-number> --base main --name issue/FW-<N> -R AconexOfficial/fluoWrite
+```
+
+Reuse the expected branch if it is already linked. Check the linked branches before creating or retrying, and list them again to verify the link afterward. If the remote branch exists without a link, preserve it and report the pending link if it cannot be attached.
 
 ## Relationships and Milestones
 

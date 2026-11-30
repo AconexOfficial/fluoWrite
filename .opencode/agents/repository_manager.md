@@ -37,10 +37,11 @@ When explicitly authorized to write, recheck before each creation and after
 any partial failure. Update the existing issue or board item when appropriate.
 For a new issue, allocate the next FW number from existing titles and apply the
 required native issue type, label, Priority, Effort, milestone, project status,
-and current iteration. Create and verify its linked `issue/FW-<N>` branch in
-the issue's Development section using the project management guide. Include
-the branch in the handoff so the coordinator can track it locally. Report
-branch linkage and board status separately.
+and current iteration. Leave new issues without a development branch until
+implementation starts. On an authorized start-work handoff, create or reuse
+the issue's linked `issue/FW-<N>` branch using the project management guide.
+Verify it in the issue's Development section and return it for the coordinator
+to track locally. Report branch linkage and board status separately.
 
 For a new issue filed under standing authorization
 from an independent QA finding, append this visible footer:
