@@ -1,2 +1,5 @@
 # Wails generates bindings with LF line endings on every platform.
 frontend/bindings/** text eol=lf
+
+# Go formatting checks require LF line endings on every platform.
+*.go text eol=lf
