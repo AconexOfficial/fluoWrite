@@ -51,12 +51,22 @@ normal Build agent. To use the configured primary model, also select
    completed and required verification has passed, send `repository_manager` the
    standing completion handoff to discover existing PRs by repository, head,
    base, and issue linkage across open (including draft), merged, and closed
-   states before creating or retrying, then open or reuse the implementing PR,
-   link the issue, and move it to **In review**. The manager reuses an open PR,
-   adds a missing issue link to a draft without promoting it or moving the board,
-   reports merged or closed PRs without reopening or duplicating them, and stops
-   on ambiguous matches. It retries only missing steps after a partial failure,
-   including reusing a PR created before a failed link step. The handoff never
-   approves or merges: a human alone approves, and ad hoc PR creation outside it
-   needs explicit user permission. Summarize the result with issue, PR, and
-   branch links.
+   states before creating or retrying. A merged or closed-unmerged implementing
+   PR stops the handoff before any mutation, including the issue body update; it
+   is not reopened or duplicated. After readiness passes, the manager updates
+   the issue **Verification** section with automated and manual results and
+   relevant context, ticks only evidenced existing acceptance criteria, and
+   preserves pending checks and unrelated issue content per
+   `docs/agent/ISSUE_STRUCTURE.md`. It verifies the saved issue body before
+   opening or reusing the PR; existing PRs are reused only after that
+   verification, and a failed or unverified update stops later mutations until
+   rechecked. The manager then opens or reuses the implementing PR, links the
+   issue, and moves it to **In review**. It retries only missing steps after a
+   partial failure, idempotently without duplicating Verification entries or
+   re-ticking criteria. If PR creation succeeded but linking failed, it reuses
+   that PR only after the saved body update is verified, adds the link, and
+   continues. The manager adds a missing issue link to a draft without promoting
+   it or moving the board, and stops on ambiguous matches.
+   The handoff never approves or merges: a human alone approves, and ad hoc PR
+   creation outside it needs explicit user permission. Summarize the result with
+   issue, PR, and branch links.

@@ -48,17 +48,26 @@ is completed, every required verification has passed, and the linked
 `issue/FW-<N>` branch is pushed. Before creating or retrying, discover PRs by
 repository, head `issue/FW-<N>`, base `main`, and issue linkage across open
 (including draft), merged, and closed states; stop and report if matches are
-ambiguous. Open or reuse the implementing PR against `main` with the PR template.
-Reuse an open PR and add any missing issue link. For a draft, do not mark it ready
-or move the board; report it. Report a merged or closed-unmerged PR and stop
-rather than reopening or duplicating it. For a non-draft PR, link the issue and
-move it to **In review**. A failed or unavailable required check blocks the
-handoff; alternative evidence must satisfy that check, and any waiver requires
-an explicit decision outside the handoff. The handoff must not bypass a required
-check. After a partial failure, recheck the branch, PR, issue link, and board;
-if PR creation succeeded but linking failed, discover it again and reuse that
-PR, add the link, and continue; never create a duplicate and retry only missing
-authorized steps. Stop and ask when the handoff authority or current state is
+ambiguous. If a merged or closed-unmerged implementing PR is found, stop before
+any mutation, including the issue body update; do not reopen or duplicate it.
+After readiness passes, update the issue **Verification** section with
+automated and manual results and relevant context, tick only existing acceptance
+criteria supported by evidence, and preserve pending checks and unrelated issue
+content per `docs/agent/ISSUE_STRUCTURE.md`. Fetch the saved issue body and
+verify the update before opening or reusing the PR; existing PRs may be reused
+only after that verification. A failed or unverified update stops later
+mutations until the body is rechecked. Open or reuse the implementing PR against
+`main` with the PR template. Reuse an open PR and add any missing issue link. For
+a draft, do not mark it ready or move the board; report it. For a non-draft PR,
+link the issue and move it to **In review**. A failed or unavailable required
+check blocks the handoff; alternative evidence must satisfy that check, and any
+waiver requires an explicit decision outside the handoff. The handoff must not
+bypass a required check. After a partial failure, recheck the branch, saved
+issue body, PR, issue link, and board; retry only missing authorized steps
+idempotently without duplicating Verification entries or re-ticking criteria.
+If PR creation succeeded but linking failed, discover and reuse that PR only
+after the saved body update is verified, add the link, and continue; never
+create a duplicate. Stop and ask when the handoff authority or current state is
 unclear.
 
 For a new issue filed under standing authorization
