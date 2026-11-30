@@ -33,6 +33,7 @@
   "command.title": "Befehlspalette",
   "command.description": "Nach einem Befehl suchen …",
   "language.label": "Sprache",
+  "settings.label": "Einstellungen",
   "language.search": "Sprachen suchen",
   "language.searchPlaceholder": "Suchen...",
   "language.noResults": "Keine Sprachen gefunden",

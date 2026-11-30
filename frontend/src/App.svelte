@@ -5,12 +5,9 @@
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import GlobeIcon from "@lucide/svelte/icons/globe";
   import MinusIcon from "@lucide/svelte/icons/minus";
-  import MonitorIcon from "@lucide/svelte/icons/monitor";
-  import MoonIcon from "@lucide/svelte/icons/moon";
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
   import PanelRightIcon from "@lucide/svelte/icons/panel-right";
   import SearchIcon from "@lucide/svelte/icons/search";
-  import SunIcon from "@lucide/svelte/icons/sun";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import {
     MainFrame,
@@ -19,8 +16,8 @@
     createWailsWindowBridge,
     type ActivityRailItem,
   } from "$lib/frame/index.js";
-  import LanguagePicker from "$lib/frame/LanguagePicker.svelte";
   import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
+  import SettingsMenu from "$lib/frame/SettingsMenu.svelte";
   import AppNotice from "$lib/components/AppNotice.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import {
@@ -482,6 +479,7 @@
       canSave={project !== null}
       shortcut={windowBridge.isMac() ? "⌘S" : "Ctrl+S"}
     />
+    <SettingsMenu {theme} />
   {/snippet}
 
   {#snippet titleBarCenter()}
@@ -510,36 +508,6 @@
     >
       <PanelRightIcon class="size-3.5" />
     </button>
-  {/snippet}
-
-  {#snippet railFooter()}
-    <LanguagePicker />
-    <Tooltip.Root>
-      <Tooltip.Trigger>
-        {#snippet child({ props })}
-          <button
-            {...props}
-            type="button"
-            aria-label={localization.t("theme.cycle", { theme: themeLabel })}
-            class="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-            onclick={() => {
-              theme.cyclePreference();
-            }}
-          >
-            {#if theme.preference === "system"}
-              <MonitorIcon class="size-4" />
-            {:else if theme.resolvedTheme.appearance === "dark"}
-              <MoonIcon class="size-4" />
-            {:else}
-              <SunIcon class="size-4" />
-            {/if}
-          </button>
-        {/snippet}
-      </Tooltip.Trigger>
-      <Tooltip.Content side="right" sideOffset={8}>
-        {localization.t("theme.label")}
-      </Tooltip.Content>
-    </Tooltip.Root>
   {/snippet}
 
   {#snippet leftSidebarHeader()}

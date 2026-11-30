@@ -39,6 +39,7 @@
   "command.title": "Command Palette",
   "command.description": "Search for a command to run...",
   "language.label": "Language",
+  "settings.label": "Settings",
   "language.search": "Search languages",
   "language.searchPlaceholder": "Search...",
   "language.noResults": "No languages found",
