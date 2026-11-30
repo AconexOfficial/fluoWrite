@@ -7,7 +7,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import {
     blockAt,
-    chapterName,
+    blockName,
     type GroupDraft,
     type GroupSpan,
     type ManuscriptBlock,
@@ -107,7 +107,7 @@
       const row = document.createElement("div");
       row.className = "truncate";
       row.style.paddingInlineStart = `${String((address.length - baseDepth) * 0.75)}rem`;
-      row.textContent = block.type === "group" ? block.title : chapterName(block.path);
+      row.textContent = blockName(block);
       preview.append(row);
     }
     document.body.append(preview);
@@ -531,7 +531,7 @@
         <button
           type="button"
           disabled={rowsLocked}
-          aria-label={localization.t("manuscript.toggleGroup", { group: block.title })}
+          aria-label={localization.t("manuscript.toggleGroup", { group: blockName(block) })}
           aria-expanded={expanded}
           class="group flex size-7 shrink-0 items-center justify-center rounded"
           onclick={() => {
@@ -550,7 +550,7 @@
           }}
         >
           <FolderIcon aria-hidden="true" class="size-4 shrink-0" />
-          <span class="min-w-0 truncate">{block.title}</span>
+          <span class="min-w-0 truncate">{blockName(block)}</span>
         </button>
       </div>
       {#if expanded && (block.children.length > 0 || (!groupDraft?.span && groupDraft?.address.join(".") === `${key}.0`))}
@@ -586,13 +586,13 @@
           }}
         >
           <FileTextIcon aria-hidden="true" class="size-4 shrink-0" />
-          <span class="min-w-0 truncate">{chapterName(block.path)}</span>
+          <span class="min-w-0 truncate">{blockName(block)}</span>
         </button>
         <input
           type="checkbox"
           class="shrink-0"
-          title={localization.t("project.export", { chapter: chapterName(block.path) })}
-          aria-label={localization.t("project.export", { chapter: chapterName(block.path) })}
+          title={localization.t("project.export", { chapter: blockName(block) })}
+          aria-label={localization.t("project.export", { chapter: blockName(block) })}
           disabled={rowsLocked}
           checked={exportChanges.get(block.path) ?? block.export}
           onchange={(event) => {

@@ -184,6 +184,24 @@ func (service *ProjectService) AddManuscriptBlock(
 	return added, nil
 }
 
+// RenameManuscriptBlock updates a block's display name in the active project's outline.
+func (service *ProjectService) RenameManuscriptBlock(
+	ctx context.Context, request project.BlockRename,
+) (project.Manifest, error) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.active == nil {
+		return project.Manifest{}, errNoProject
+	}
+	renamed, err := service.active.RenameBlock(ctx, request, time.Now())
+	if err != nil {
+		return project.Manifest{}, fmt.Errorf("rename manuscript block: %w", err)
+	}
+
+	return renamed, nil
+}
+
 // GroupManuscriptBlocks wraps the selected blocks in the active project's outline.
 func (service *ProjectService) GroupManuscriptBlocks(
 	ctx context.Context, request project.BlockGrouping,

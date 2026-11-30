@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // BlockCreation requests a block at the root, inside the selected group, or after the selected text.
@@ -73,19 +74,47 @@ func (project *Project) addBlockWithWriter(
 }
 
 func (project *Project) createBlock(ctx context.Context, request BlockCreation) (Block, error) {
-	title := strings.TrimSpace(request.Title)
-	switch {
-	case request.Type == GroupBlock && len(title) <= maxManifestBytes:
-		if title == "" {
-			title = defaultGroupTitle(project.manifest.Manuscript)
-		}
-		return Block{Type: GroupBlock, Title: title}, nil
-	case request.Type == MarkdownBlock && title == "":
-		name, err := project.createText(ctx)
-		return Block{Type: MarkdownBlock, Path: name, Export: new(true)}, err
+	id, err := newBlockID()
+	if err != nil {
+		return Block{}, err
+	}
+	switch request.Type {
+	case GroupBlock:
+		return project.createGroupBlock(id, request.Title)
+	case MarkdownBlock:
+		return project.createTextBlock(ctx, id, request.Title)
 	default:
 		return Block{}, fmt.Errorf("%w: invalid new manuscript block", errInvalidManifest)
 	}
+}
+
+func (project *Project) createGroupBlock(id, rawTitle string) (Block, error) {
+	// A control character is never a valid part of a display name, even when
+	// trimming would otherwise turn the request into a blank or default name.
+	if strings.ContainsFunc(rawTitle, unicode.IsControl) {
+		return Block{}, fmt.Errorf("%w: block name contains control characters", errInvalidManifest)
+	}
+	title := strings.TrimSpace(rawTitle)
+	if title == "" {
+		title = defaultGroupTitle(project.manifest.Manuscript)
+	}
+	title, err := normalizeBlockName(title)
+	if err != nil {
+		return Block{}, err
+	}
+
+	return Block{ID: id, Type: GroupBlock, Title: title}, nil
+}
+
+func (project *Project) createTextBlock(ctx context.Context, id, rawTitle string) (Block, error) {
+	if strings.ContainsFunc(rawTitle, unicode.IsControl) {
+		return Block{}, fmt.Errorf("%w: block name contains control characters", errInvalidManifest)
+	}
+	if strings.TrimSpace(rawTitle) != "" {
+		return Block{}, fmt.Errorf("%w: invalid new manuscript block", errInvalidManifest)
+	}
+	name, err := project.createText(ctx)
+	return Block{ID: id, Type: MarkdownBlock, Path: name, Export: new(true)}, err
 }
 
 func defaultGroupTitle(blocks []Block) string {

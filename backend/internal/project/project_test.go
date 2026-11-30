@@ -10,8 +10,14 @@ import (
 	"testing"
 )
 
+const (
+	partTitle    = "Part"
+	wrapperTitle = "Wrapper"
+)
+
 const singleChapter = manifestHeader + `manuscript:
-  - type: markdown
+  - id: ` + starterBlockID + `
+    type: markdown
     path: content/Dummy.md
     export: true
 `
@@ -76,6 +82,22 @@ func TestOpenRejectsMissingChapter(t *testing.T) {
 	}
 }
 
+func TestOpenRejectsVersionOneWithoutWriting(t *testing.T) {
+	folder := projectFixture(t)
+	versionOne := strings.Replace(singleChapter, "version: 2", "version: 1", 1)
+	writeFixture(t, folder, "project.yaml", versionOne)
+	writeFixture(t, folder, "content/Dummy.md", "draft")
+
+	_, err := project.Open(t.Context(), folder)
+	if err == nil || !strings.Contains(err.Error(), "unsupported project manifest version") {
+		t.Fatalf("expected an unsupported version error, got %v", err)
+	}
+	data, readErr := os.ReadFile(filepath.Join(folder, "project.yaml"))
+	if readErr != nil || string(data) != versionOne {
+		t.Fatalf("opening a version one project changed its manifest: %q, %v", data, readErr)
+	}
+}
+
 func TestOpenRejectsChapterLink(t *testing.T) {
 	folder := projectFixture(t)
 	outside := t.TempDir()
@@ -87,6 +109,26 @@ func TestOpenRejectsChapterLink(t *testing.T) {
 	_, err = project.Open(t.Context(), folder)
 	if err == nil {
 		t.Fatal("opened project whose chapter points outside the project")
+	}
+}
+
+func assertUniqueCanonicalIDs(t *testing.T, blocks []project.Block) {
+	t.Helper()
+	seen := make(map[string]struct{})
+	assertBlockIDs(t, blocks, seen)
+}
+
+func assertBlockIDs(t *testing.T, blocks []project.Block, seen map[string]struct{}) {
+	t.Helper()
+	for _, block := range blocks {
+		if !project.ValidBlockIDForTest(block.ID) {
+			t.Errorf("non-canonical block ID %q", block.ID)
+		}
+		if _, exists := seen[block.ID]; exists {
+			t.Errorf("duplicate block ID %q", block.ID)
+		}
+		seen[block.ID] = struct{}{}
+		assertBlockIDs(t, block.Children, seen)
 	}
 }
 

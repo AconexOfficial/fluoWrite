@@ -69,12 +69,16 @@ func validateTitle(title string) error {
 }
 
 func createProject(ctx context.Context, parent *os.Root, title string, now time.Time) (*Project, error) {
+	id, err := newBlockID()
+	if err != nil {
+		return nil, err
+	}
 	manifest := Manifest{
 		Version:   manifestVersion,
 		LastSaved: now.UTC(),
 		Title:     title,
 		Manuscript: []Block{
-			{Type: MarkdownBlock, Path: starterChapter, Export: new(true)},
+			{ID: id, Type: MarkdownBlock, Path: starterChapter, Export: new(true)},
 		},
 	}
 	data, err := EncodeManifest(manifest)

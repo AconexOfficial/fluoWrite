@@ -5,6 +5,7 @@
  * Block is a group or a Markdown entry, distinguished by Type.
  */
 export interface Block {
+    "id": string;
     "type": string;
     "title"?: string;
     "children"?: Block[] | null;
@@ -80,6 +81,16 @@ export interface BlockMove {
     "source": number[] | null;
     "target": number[] | null;
     "position": string;
+}
+
+/**
+ * BlockRename identifies one block by its stable ID and supplies its new
+ * display name. A nil Title restores the filename fallback for Text; Groups
+ * require a title.
+ */
+export interface BlockRename {
+    "id": string;
+    "title"?: string | null;
 }
 
 /**

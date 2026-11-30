@@ -39,11 +39,12 @@ func TestCreateProject(t *testing.T) {
 
 func assertStarterManifest(t *testing.T, manifest project.Manifest, now time.Time) {
 	t.Helper()
-	if manifest.Version != 1 || manifest.Title != "The Glass Harbor" || manifest.LastSaved != now.UTC() {
+	if manifest.Version != 2 || manifest.Title != "The Glass Harbor" || manifest.LastSaved != now.UTC() {
 		t.Fatalf("unexpected starter manifest: %+v", manifest)
 	}
 	if len(manifest.Manuscript) != 1 || manifest.Manuscript[0].Type != project.MarkdownBlock ||
-		manifest.Manuscript[0].Path != "content/Dummy.md" || !*manifest.Manuscript[0].Export {
+		manifest.Manuscript[0].Path != "content/Dummy.md" || !*manifest.Manuscript[0].Export ||
+		!project.ValidBlockIDForTest(manifest.Manuscript[0].ID) {
 		t.Fatalf("unexpected starter outline: %+v", manifest.Manuscript)
 	}
 }

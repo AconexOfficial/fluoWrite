@@ -18,3 +18,15 @@ func AddBlockWithWriterForTest(
 ) (BlockAddition, error) {
 	return project.addBlockWithWriter(ctx, request, now, write)
 }
+
+// RenameBlockWithWriterForTest runs rename logic with a controllable manifest write.
+func RenameBlockWithWriterForTest(
+	ctx context.Context, project *Project, request BlockRename, now time.Time, write replaceFile,
+) (Manifest, error) {
+	return project.renameBlockWithWriter(ctx, request, now, write)
+}
+
+// ValidBlockIDForTest exposes canonical UUIDv4 validation to external tests.
+func ValidBlockIDForTest(id string) bool {
+	return validBlockID(id)
+}

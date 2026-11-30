@@ -96,6 +96,13 @@ export function ReadChapter(path: string): $CancellablePromise<string> {
 }
 
 /**
+ * RenameManuscriptBlock updates a block's display name in the active project's outline.
+ */
+export function RenameManuscriptBlock(request: project$0.BlockRename): $CancellablePromise<project$0.Manifest> {
+    return $Call.ByID(996059653, request);
+}
+
+/**
  * SaveProject persists the requested changes to the active project.
  */
 export function SaveProject(changes: project$0.SaveChanges): $CancellablePromise<project$0.Manifest> {

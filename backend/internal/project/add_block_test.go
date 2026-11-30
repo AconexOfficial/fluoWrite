@@ -35,6 +35,20 @@ func TestAddBlockPersistsInsertionOrder(t *testing.T) {
 	}
 }
 
+func TestAddBlockAssignsCanonicalUniqueIDs(t *testing.T) {
+	book, _ := newBlockFixture(t)
+	addBlockForTest(t, book, project.BlockCreation{Type: project.GroupBlock}, []int{1})
+	addBlockForTest(t, book, project.BlockCreation{Type: project.MarkdownBlock, Anchor: []int{1}}, []int{1, 0})
+	addBlockForTest(t, book, project.BlockCreation{Type: project.MarkdownBlock}, []int{2})
+	_, err := book.GroupBlocks(t.Context(), project.BlockGrouping{
+		Title: wrapperTitle, Addresses: [][]int{{2}},
+	}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertUniqueCanonicalIDs(t, book.Manifest().Manuscript)
+}
+
 func TestAddBlockDoesNotOverwriteUnlistedText(t *testing.T) {
 	book, folder := newBlockFixture(t)
 	existing := filepath.Join(folder, "content", "Text 1.md")

@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	manifestVersion = 1
+	manifestVersion = 2
 	maxTreeDepth    = 32
 	maxBlocks       = 4096
 )
@@ -30,6 +30,7 @@ const (
 
 // Block is a group or a Markdown entry, distinguished by Type.
 type Block struct {
+	ID       string  `json:"id"                 yaml:"id"`
 	Type     string  `json:"type"               yaml:"type"`
 	Title    string  `json:"title,omitempty"    yaml:"title,omitempty"`
 	Children []Block `json:"children,omitempty" yaml:"children,omitempty"`
@@ -55,13 +56,17 @@ func (manifest Manifest) validate() error {
 		return fmt.Errorf("%w: title is required", errInvalidManifest)
 	}
 
-	validation := treeValidation{paths: make(map[string]struct{})}
+	validation := treeValidation{
+		ids:   make(map[string]struct{}),
+		paths: make(map[string]struct{}),
+	}
 
 	return validation.check(manifest.Manuscript, 1)
 }
 
 type treeValidation struct {
 	count int
+	ids   map[string]struct{}
 	paths map[string]struct{}
 }
 
@@ -85,22 +90,57 @@ func (validation *treeValidation) check(blocks []Block, depth int) error {
 }
 
 func (validation *treeValidation) checkBlock(block Block, depth int) error {
+	err := validation.addID(block.ID)
+	if err != nil {
+		return err
+	}
 	switch block.Type {
 	case GroupBlock:
-		if strings.TrimSpace(block.Title) == "" || block.Path != "" || block.Export != nil {
-			return fmt.Errorf("%w: group requires a title and cannot have a path or export flag", errInvalidManifest)
-		}
-
-		return validation.check(block.Children, depth+1)
+		return validation.checkGroup(block, depth)
 	case MarkdownBlock:
-		if block.Title != "" || block.Children != nil || block.Export == nil {
-			return fmt.Errorf("%w: markdown needs export and cannot have a title or children", errInvalidManifest)
-		}
-
-		return validation.addPath(block.Path)
+		return validation.checkMarkdown(block)
 	default:
 		return fmt.Errorf("%w: unsupported manuscript block type %q", errInvalidManifest, block.Type)
 	}
+}
+
+func (validation *treeValidation) checkGroup(block Block, depth int) error {
+	if block.Path != "" || block.Export != nil {
+		return fmt.Errorf("%w: group cannot have a path or export flag", errInvalidManifest)
+	}
+	if block.Title == "" {
+		return fmt.Errorf("%w: group name is required", errInvalidManifest)
+	}
+	err := validateBlockName(block.Title)
+	if err != nil {
+		return err
+	}
+
+	return validation.check(block.Children, depth+1)
+}
+
+func (validation *treeValidation) checkMarkdown(block Block) error {
+	if block.Children != nil || block.Export == nil {
+		return fmt.Errorf("%w: markdown needs export and cannot have children", errInvalidManifest)
+	}
+	err := validateBlockName(block.Title)
+	if err != nil {
+		return err
+	}
+
+	return validation.addPath(block.Path)
+}
+
+func (validation *treeValidation) addID(id string) error {
+	if !validBlockID(id) {
+		return fmt.Errorf("%w: invalid block ID %q", errInvalidManifest, id)
+	}
+	if _, exists := validation.ids[id]; exists {
+		return fmt.Errorf("%w: duplicate block ID %q", errInvalidManifest, id)
+	}
+	validation.ids[id] = struct{}{}
+
+	return nil
 }
 
 func (validation *treeValidation) addPath(filePath string) error {

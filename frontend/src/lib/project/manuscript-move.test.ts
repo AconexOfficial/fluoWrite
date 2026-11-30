@@ -18,8 +18,21 @@ describe("manuscript moves", () => {
   });
 
   it("uses sibling destinations for reordering and hierarchy changes", () => {
-    const text: ManuscriptBlock = { type: "markdown", path: "content/Text.md", export: true };
-    const blocks: ManuscriptBlock[] = [{ type: "group", title: "Group", children: [text] }, text];
+    const text: ManuscriptBlock = {
+      type: "markdown",
+      id: "11111111-1111-4111-8111-111111111111",
+      path: "content/Text.md",
+      export: true,
+    };
+    const blocks: ManuscriptBlock[] = [
+      {
+        type: "group",
+        id: "22222222-2222-4222-8222-222222222222",
+        title: "Group",
+        children: [text],
+      },
+      text,
+    ];
     expect(keyboardMove(blocks, [1], "ArrowRight")).toEqual({
       source: [1],
       target: [0],
