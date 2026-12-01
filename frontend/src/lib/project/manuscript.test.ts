@@ -6,6 +6,7 @@ import {
   groupSpan,
   insertionAnchorFor,
   nextBlockAddress,
+  shiftCollapsedKeys,
   type ManuscriptBlock,
 } from "./manuscript";
 import type { Manifest } from "../../../bindings/fluowrite/backend/internal/project/models";
@@ -61,6 +62,30 @@ describe("groupSpan", () => {
     { selected: [[1, 0], [2]], expected: undefined },
   ])("finds $expected for $selected", ({ selected, expected }) => {
     expect(groupSpan(selected)).toEqual(expected);
+  });
+});
+
+describe("shiftCollapsedKeys", () => {
+  it("moves collapsed branches at and below a root insertion", () => {
+    expect(shiftCollapsedKeys(["0", "1", "1.0", "3.2"], [], 1, 2)).toEqual([
+      "0",
+      "3",
+      "3.0",
+      "5.2",
+    ]);
+  });
+
+  it("only moves keys in the parent branch", () => {
+    expect(shiftCollapsedKeys(["1.0", "1.0.2", "2.0", "1"], [1], 0, 1)).toEqual([
+      "1.1",
+      "1.1.2",
+      "2.0",
+      "1",
+    ]);
+  });
+
+  it("leaves keys before the insertion and malformed keys untouched", () => {
+    expect(shiftCollapsedKeys(["0", "1", "x"], [], 2, 3)).toEqual(["0", "1", "x"]);
   });
 });
 

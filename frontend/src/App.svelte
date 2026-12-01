@@ -25,6 +25,7 @@
     AddManuscriptBlock,
     CloseProject,
     ConfirmClose,
+    CopyManuscriptBlocks,
     DeleteManuscriptBlocks,
     GetProjectNameSnapshot,
     GroupManuscriptBlocks,
@@ -32,6 +33,7 @@
     MoveManuscriptBlocks,
     NewProject,
     OpenProject,
+    PasteManuscriptBlocks,
     ReadChapter,
     RenameManuscriptBlock,
     SaveProject,
@@ -69,6 +71,15 @@
     remapDeletedAddress,
     type ManuscriptMove,
   } from "$lib/project/manuscript-move";
+  import {
+    classifyPasteFailure,
+    isInvalidSiblingSelection,
+    isPasteOutcomeUncertain,
+    planPaste,
+    saveBeforePaste,
+    type PasteFence,
+    type PendingPaste,
+  } from "$lib/project/manuscript-clipboard";
   import type { StatusCategory } from "$lib/components/status-category";
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
@@ -95,6 +106,8 @@
   let activeFolder = $state<string>();
   let chapter = $state<ChapterDraft>();
   let selectedBlocks = $state<number[][]>([]);
+  let pendingPaste = $state<PendingPaste>();
+  let pasteFence = $state<PasteFence>();
   const insertionAnchor = $derived(insertionAnchorFor(selectedBlocks));
   const multipleSelected = $derived(selectedBlocks.length > 1);
   const grouping = $derived(groupSpan(selectedBlocks));
@@ -110,6 +123,8 @@
     expandParent: (address: readonly number[]) => void;
     revealInsertion: (address: readonly number[]) => void;
     revealGrouping: (span: GroupSpan) => void;
+    revealPaste: (addresses: readonly number[][]) => void;
+    flashInvalidCopy: () => void;
     revealMove: (
       remap: (address: number[]) => number[] | undefined,
       reveal: number[] | undefined,
@@ -149,7 +164,20 @@
       exportChanges.size > 0 ||
       saveFailed,
   );
-  const workspaceLocked = $derived(projectBusy || closeUncertain);
+  const clipboardUnsettled = $derived(pendingPaste !== undefined || pasteFence === "uncertain");
+  const workspaceLocked = $derived(projectBusy || closeUncertain || clipboardUnsettled);
+
+  function notifyPasteFence(fence: PasteFence): void {
+    appNotice?.show(
+      "warning",
+      localization.t(
+        fence === "historyFull"
+          ? "manuscript.pasteHistoryFull"
+          : "manuscript.pasteOutcomeUncertain",
+      ),
+    );
+  }
+
   const editorLabel = $derived.by(() => {
     if (!chapter) return "";
     const name = project ? blockNameForPath(project.manuscript, chapter.path) : undefined;
@@ -188,6 +216,7 @@
   }
 
   async function submitGroup(): Promise<void> {
+    if (!project || workspaceLocked) return;
     const span = groupDraft?.span;
     if (!span) {
       await addBlock("group");
@@ -207,7 +236,7 @@
 
   async function addBlock(type: "group" | "markdown"): Promise<void> {
     const title = type === "group" ? groupDraft?.title.trim() : undefined;
-    if (!project || (type === "group" && !groupDraft)) return;
+    if (!project || workspaceLocked || projectDialog || (type === "group" && !groupDraft)) return;
     const request: BlockCreation = {
       type,
       ...(title ? { title } : {}),
@@ -232,7 +261,7 @@
   }
 
   async function renameBlock(id: string, title: string): Promise<boolean> {
-    if (!project) return false;
+    if (!project || workspaceLocked) return false;
     return runProjectOperation(async () => {
       const renamed = await RenameManuscriptBlock({ id, title });
       project = deserializeManifest(renamed);
@@ -244,7 +273,7 @@
     reveal: boolean,
     sources: number[][],
   ): Promise<void> {
-    if (!project || groupDraft) return;
+    if (!project || workspaceLocked || groupDraft) return;
     await runProjectOperation(async () => {
       const moved = await MoveManuscriptBlocks({ sources, target, position });
       const destinations = moved.addresses?.filter(
@@ -258,6 +287,125 @@
       project = deserializeManifest(moved.manifest);
       selectedBlocks = selectedBlocks.map(remap);
       tree?.revealMove(remap, reveal ? destinations[0] : undefined);
+    });
+  }
+
+  async function copySelection(): Promise<void> {
+    if (
+      !project ||
+      projectBusy ||
+      closeUncertain ||
+      projectDialog ||
+      groupDraft ||
+      selectedBlocks.length === 0
+    )
+      return;
+    if (clipboardUnsettled) {
+      notifyPasteFence("uncertain");
+      return;
+    }
+    const addresses = $state.snapshot(selectedBlocks);
+    const outcome = { invalidSelection: false };
+    await runProjectOperation(async () => {
+      // Captured Markdown is read from disk, so save pending text first.
+      await persistProject();
+      try {
+        await CopyManuscriptBlocks({ addresses });
+      } catch (error) {
+        if (isPasteOutcomeUncertain(error)) {
+          pendingPaste = undefined;
+          pasteFence = "uncertain";
+          throw new Error(localization.t("manuscript.pasteOutcomeUncertain"), { cause: error });
+        }
+        if (!isInvalidSiblingSelection(error)) throw error;
+        outcome.invalidSelection = true;
+      }
+    });
+    if (outcome.invalidSelection) {
+      appNotice?.show("warning", localization.t("manuscript.invalidCopySelection"));
+      tree?.flashInvalidCopy();
+    }
+  }
+
+  async function pasteSelection(): Promise<void> {
+    if (
+      !project ||
+      projectBusy ||
+      closeUncertain ||
+      projectDialog ||
+      groupDraft ||
+      selectedBlocks.length === 0
+    )
+      return;
+    if (pasteFence) {
+      notifyPasteFence(pasteFence);
+      return;
+    }
+    const addresses = $state.snapshot(selectedBlocks);
+    await runProjectOperation(async () => {
+      // Save pending text before the request so an unsettled paste can never
+      // leave behind a dirty buffer that the fenced project cannot persist.
+      const plan = await saveBeforePaste(
+        () => persistProject(),
+        () => planPaste(pendingPaste, pasteFence, addresses, () => crypto.randomUUID()),
+      );
+      if (plan.kind === "reopen") {
+        notifyPasteFence(plan.fence);
+        return;
+      }
+      if (plan.kind === "destinationConflict") {
+        // An unsettled paste may have committed; a different destination could
+        // duplicate it or act on an outline this window has not observed.
+        pendingPaste = undefined;
+        pasteFence = "uncertain";
+        throw new Error(localization.t("manuscript.pasteOutcomeUncertain"));
+      }
+      pendingPaste = { requestId: plan.requestId, addresses };
+      let responseReceived = false;
+      try {
+        const pasted = await PasteManuscriptBlocks({
+          requestId: plan.requestId,
+          addresses,
+        });
+        responseReceived = true;
+        const inserted =
+          pasted.addresses?.filter(
+            (address): address is number[] => address !== null && address.length > 0,
+          ) ?? [];
+        if (inserted.length === 0) throw new Error("Missing pasted manuscript block addresses");
+        project = deserializeManifest(pasted.manifest);
+        tree?.revealPaste(inserted);
+        selectedBlocks = inserted;
+        pendingPaste = undefined;
+        pasteFence = undefined;
+      } catch (error) {
+        if (responseReceived) {
+          // The paste committed but this window could not apply the result.
+          // Do not replay it; require a reopen so the committed outline is
+          // reloaded before any further address-based operation.
+          pendingPaste = undefined;
+          pasteFence = "uncertain";
+          throw new Error(localization.t("manuscript.pasteOutcomeUncertain"), { cause: error });
+        }
+        const outcome = classifyPasteFailure(error);
+        if (!outcome.retainPending) pendingPaste = undefined;
+        if (outcome.fence) pasteFence = outcome.fence;
+        switch (outcome.kind) {
+          case "invalid":
+            appNotice?.show("warning", localization.t("manuscript.invalidPasteSelection"));
+            return;
+          case "historyFull":
+            notifyPasteFence("historyFull");
+            return;
+          case "uncertain":
+            throw new Error(localization.t("manuscript.pasteOutcomeUncertain"), { cause: error });
+          case "transport":
+            // Keep the request unsettled and tell the writer how to recover.
+            throw new Error(localization.t("manuscript.pasteUnsettled"), { cause: error });
+          case "definitive":
+            throw error;
+        }
+      }
     });
   }
 
@@ -317,6 +465,8 @@
     project = null;
     chapter = undefined;
     selectedBlocks = [];
+    pendingPaste = undefined;
+    pasteFence = undefined;
     groupDraft = undefined;
     resetPendingChanges();
     activeFolder = undefined;
@@ -439,6 +589,7 @@
   }
 
   function setExport(path: string, original: boolean, include: boolean): void {
+    if (workspaceLocked) return;
     if (include === original) exportChanges.delete(path);
     else exportChanges.set(path, include);
   }
@@ -557,7 +708,7 @@
     )
       return;
     event.preventDefault();
-    if (!projectDialog && !closeUncertain && renameFailure === undefined)
+    if (!projectDialog && !closeUncertain && !clipboardUnsettled && renameFailure === undefined)
       void runProjectOperation(persistProject);
   }
 
@@ -576,6 +727,12 @@
       await operation();
       return true;
     } catch (error) {
+      // Any operation can hit the service fence; stop clipboard retries until
+      // the project is closed and reopened.
+      if (isPasteOutcomeUncertain(error)) {
+        pendingPaste = undefined;
+        pasteFence = "uncertain";
+      }
       projectError = error instanceof Error ? error.message : String(error);
       return false;
     } finally {
@@ -647,7 +804,7 @@
       saveProject={() => void runProjectOperation(persistProject)}
       closeProject={() => void closeProject()}
       canChangeProject={!closeUncertain}
-      canSave={project !== null && !closeUncertain}
+      canSave={project !== null && !closeUncertain && !clipboardUnsettled}
       canClose={project !== null && !renameBusy && renameFailure === undefined}
       shortcut={windowBridge.isMac() ? "⌘S" : "Ctrl+S"}
     />
@@ -730,6 +887,10 @@
           selected={selectedBlocks}
           activePath={chapter?.path}
           busy={workspaceLocked}
+          clipboardRetry={clipboardUnsettled &&
+            !projectBusy &&
+            !closeUncertain &&
+            projectDialog === undefined}
           {groupDraft}
           editGroup={(title: string) => {
             if (groupDraft) groupDraft.title = title;
@@ -746,8 +907,11 @@
           }}
           deleteSelection={() => void deleteSelection()}
           selectMany={(addresses: number[][]) => {
+            if (clipboardUnsettled) return;
             selectedBlocks = addresses;
           }}
+          {copySelection}
+          {pasteSelection}
           {exportChanges}
           {setExport}
           {renameBlock}
