@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { DropdownMenu } from "bits-ui";
   import { localization } from "$lib/shared/i18n/localization.svelte";
+  import { createMenuHoverOpen } from "./menu-hover";
 
   let {
     openProject,
@@ -12,6 +14,7 @@
     canClose,
     shortcut,
     busy,
+    modalOpen,
   }: {
     openProject: () => void;
     newProject: () => void;
@@ -22,13 +25,44 @@
     canClose: boolean;
     shortcut: string;
     busy: boolean;
+    modalOpen: boolean;
   } = $props();
+
+  let open = $state(false);
+  const hoverOpen = createMenuHoverOpen({
+    isOpen: () => open,
+    isFocused: () => document.hasFocus(),
+    open: () => {
+      open = true;
+    },
+  });
+
+  function handleOpenChange(next: boolean): void {
+    // Opening by click or keyboard supersedes any pending hover activation.
+    if (next) hoverOpen.cancel();
+  }
+
+  $effect(() => {
+    // A busy transition or a modal takeover must cancel a dwell armed earlier.
+    hoverOpen.setBlocked(busy || modalOpen);
+  });
+
+  onDestroy(() => {
+    hoverOpen.destroy();
+  });
 </script>
 
-<DropdownMenu.Root>
+<svelte:window onblur={hoverOpen.cancel} />
+
+<DropdownMenu.Root bind:open onOpenChange={handleOpenChange}>
   <DropdownMenu.Trigger
     disabled={busy}
     class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent disabled:opacity-50"
+    onpointerenter={hoverOpen.handlePointerEnter}
+    onpointermove={hoverOpen.handlePointerMove}
+    onpointerleave={hoverOpen.handlePointerLeave}
+    onpointerdown={hoverOpen.handlePointerDown}
+    onkeydown={hoverOpen.handleKeyDown}
   >
     {localization.t("project.menu")}
   </DropdownMenu.Trigger>

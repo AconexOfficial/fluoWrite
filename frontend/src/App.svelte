@@ -166,6 +166,13 @@
   );
   const clipboardUnsettled = $derived(pendingPaste !== undefined || pasteFence === "uncertain");
   const workspaceLocked = $derived(projectBusy || closeUncertain || clipboardUnsettled);
+  // A modal takes focus without moving the pointer off a menu trigger.
+  const modalOpen = $derived(
+    projectDialog !== undefined ||
+      deletePrompt !== undefined ||
+      renameFailure !== undefined ||
+      decide !== undefined,
+  );
 
   function notifyPasteFence(fence: PasteFence): void {
     appNotice?.show(
@@ -799,6 +806,7 @@
     </button>
     <ProjectMenu
       busy={projectBusy}
+      {modalOpen}
       openProject={showOpenProject}
       newProject={showNewProject}
       saveProject={() => void runProjectOperation(persistProject)}
@@ -808,7 +816,7 @@
       canClose={project !== null && !renameBusy && renameFailure === undefined}
       shortcut={windowBridge.isMac() ? "⌘S" : "Ctrl+S"}
     />
-    <SettingsMenu {theme} />
+    <SettingsMenu {theme} {modalOpen} />
   {/snippet}
 
   {#snippet titleBarCenter()}

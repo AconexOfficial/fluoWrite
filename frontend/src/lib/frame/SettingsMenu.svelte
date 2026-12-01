@@ -1,10 +1,35 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { DropdownMenu } from "bits-ui";
   import CheckIcon from "@lucide/svelte/icons/check";
   import { INTERFACE_LANGUAGES, localization } from "$lib/shared/i18n/localization.svelte";
+  import { createMenuHoverOpen } from "./menu-hover";
   import type { ThemeController } from "./theme.svelte";
 
-  let { theme }: { theme: ThemeController } = $props();
+  let { theme, modalOpen }: { theme: ThemeController; modalOpen: boolean } = $props();
+
+  let open = $state(false);
+  const hoverOpen = createMenuHoverOpen({
+    isOpen: () => open,
+    isFocused: () => document.hasFocus(),
+    open: () => {
+      open = true;
+    },
+  });
+
+  function handleOpenChange(next: boolean): void {
+    // Opening by click or keyboard supersedes any pending hover activation.
+    if (next) hoverOpen.cancel();
+  }
+
+  $effect(() => {
+    // A modal takeover must cancel a dwell armed earlier.
+    hoverOpen.setBlocked(modalOpen);
+  });
+
+  onDestroy(() => {
+    hoverOpen.destroy();
+  });
 
   const itemClass =
     "flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50";
@@ -25,9 +50,16 @@
   }
 </script>
 
-<DropdownMenu.Root>
+<svelte:window onblur={hoverOpen.cancel} />
+
+<DropdownMenu.Root bind:open onOpenChange={handleOpenChange}>
   <DropdownMenu.Trigger
     class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent"
+    onpointerenter={hoverOpen.handlePointerEnter}
+    onpointermove={hoverOpen.handlePointerMove}
+    onpointerleave={hoverOpen.handlePointerLeave}
+    onpointerdown={hoverOpen.handlePointerDown}
+    onkeydown={hoverOpen.handleKeyDown}
   >
     {localization.t("settings.label")}
   </DropdownMenu.Trigger>
