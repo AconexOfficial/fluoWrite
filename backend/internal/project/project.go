@@ -22,6 +22,7 @@ type Project struct {
 	manifestHash [sha256.Size]byte
 	chapters     map[string]struct{}
 	pending      *chapterWrite
+	copySnapshot *BlockSnapshot
 }
 
 type chapterWrite struct {
@@ -125,6 +126,7 @@ func (project *Project) Close() error {
 	project.mutex.Lock()
 	defer project.mutex.Unlock()
 
+	project.copySnapshot = nil
 	err := project.root.Close()
 	if err != nil {
 		return fmt.Errorf("close project folder: %w", err)
