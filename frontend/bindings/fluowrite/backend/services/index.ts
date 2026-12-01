@@ -7,6 +7,8 @@ export {
 };
 
 export type {
+    ManuscriptPasteRequest,
+    ManuscriptPasteResult,
     ProjectCloseResult,
     ProjectNameSnapshot
 } from "./models.js";

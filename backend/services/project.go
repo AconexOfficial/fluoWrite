@@ -43,9 +43,14 @@ type projectNameConflictError struct {
 
 // ProjectService binds the active writing project to the desktop window.
 type ProjectService struct {
-	mutex         sync.Mutex
-	active        *project.Project
-	closeApproved atomic.Bool
+	mutex           sync.Mutex
+	active          *project.Project
+	closeApproved   atomic.Bool
+	pasteReplay     *pasteReplayCache
+	pasteUncertain  bool
+	projectRevision uint64
+	now             func() time.Time
+	pasteBlocksFn   func(context.Context, project.BlockPaste, time.Time) (project.BlockPasteResult, error)
 }
 
 // ConfirmClose allows the window to close after the frontend handles pending edits.
@@ -171,10 +176,15 @@ func (service *ProjectService) SaveProject(ctx context.Context, changes project.
 	if service.active == nil {
 		return project.Manifest{}, errNoProject
 	}
+	err := service.checkPasteFence()
+	if err != nil {
+		return project.Manifest{}, err
+	}
 	manifest, err := service.active.Save(ctx, changes, time.Now())
 	if err != nil {
 		return project.Manifest{}, fmt.Errorf("save project: %w", err)
 	}
+	service.noteProjectMutation()
 
 	return manifest, nil
 }
@@ -189,10 +199,15 @@ func (service *ProjectService) AddManuscriptBlock(
 	if service.active == nil {
 		return project.BlockAddition{}, errNoProject
 	}
+	err := service.checkPasteFence()
+	if err != nil {
+		return project.BlockAddition{}, err
+	}
 	added, err := service.active.AddBlock(ctx, request, time.Now())
 	if err != nil {
 		return project.BlockAddition{}, fmt.Errorf("add manuscript block: %w", err)
 	}
+	service.noteProjectMutation()
 
 	return added, nil
 }
@@ -207,10 +222,15 @@ func (service *ProjectService) RenameManuscriptBlock(
 	if service.active == nil {
 		return project.Manifest{}, errNoProject
 	}
+	err := service.checkPasteFence()
+	if err != nil {
+		return project.Manifest{}, err
+	}
 	renamed, err := service.active.RenameBlock(ctx, request, time.Now())
 	if err != nil {
 		return project.Manifest{}, fmt.Errorf("rename manuscript block: %w", err)
 	}
+	service.noteProjectMutation()
 
 	return renamed, nil
 }
@@ -225,10 +245,15 @@ func (service *ProjectService) GroupManuscriptBlocks(
 	if service.active == nil {
 		return project.BlockAddition{}, errNoProject
 	}
+	err := service.checkPasteFence()
+	if err != nil {
+		return project.BlockAddition{}, err
+	}
 	grouped, err := service.active.GroupBlocks(ctx, request, time.Now())
 	if err != nil {
 		return project.BlockAddition{}, fmt.Errorf("group manuscript blocks: %w", err)
 	}
+	service.noteProjectMutation()
 
 	return grouped, nil
 }
@@ -243,10 +268,15 @@ func (service *ProjectService) MoveManuscriptBlock(
 	if service.active == nil {
 		return project.BlockAddition{}, errNoProject
 	}
+	err := service.checkPasteFence()
+	if err != nil {
+		return project.BlockAddition{}, err
+	}
 	moved, err := service.active.MoveBlock(ctx, request, time.Now())
 	if err != nil {
 		return project.BlockAddition{}, fmt.Errorf("move manuscript block: %w", err)
 	}
+	service.noteProjectMutation()
 
 	return moved, nil
 }
@@ -261,10 +291,15 @@ func (service *ProjectService) MoveManuscriptBlocks(
 	if service.active == nil {
 		return project.BlockBatchMoveResult{}, errNoProject
 	}
+	err := service.checkPasteFence()
+	if err != nil {
+		return project.BlockBatchMoveResult{}, err
+	}
 	moved, err := service.active.MoveBlocks(ctx, request, time.Now())
 	if err != nil {
 		return project.BlockBatchMoveResult{}, fmt.Errorf("move manuscript blocks: %w", err)
 	}
+	service.noteProjectMutation()
 
 	return moved, nil
 }
@@ -279,10 +314,15 @@ func (service *ProjectService) DeleteManuscriptBlocks(
 	if service.active == nil {
 		return project.BlockDeletionResult{}, errNoProject
 	}
+	err := service.checkPasteFence()
+	if err != nil {
+		return project.BlockDeletionResult{}, err
+	}
 	deleted, err := service.active.DeleteBlocks(ctx, request, time.Now())
 	if err != nil {
 		return project.BlockDeletionResult{}, fmt.Errorf("delete manuscript blocks: %w", err)
 	}
+	service.noteProjectMutation()
 
 	return deleted, nil
 }
@@ -315,10 +355,13 @@ func closeResult(releaseErr error) ProjectCloseResult {
 // service.mutex.
 func (service *ProjectService) releaseActive(closeFolder func(*project.Project) error) error {
 	if service.active == nil {
+		service.resetPasteState()
+
 		return nil
 	}
 	err := closeFolder(service.active)
 	service.active = nil
+	service.resetPasteState()
 
 	return err
 }
@@ -334,6 +377,7 @@ func (service *ProjectService) activate(opened *project.Project) (*project.Manif
 		}
 	}
 	service.active = opened
+	service.resetPasteState()
 	err := opened.ClearCompletedCache()
 	if err != nil {
 		log.Printf("clear cache for opened project: %v", err)

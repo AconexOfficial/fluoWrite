@@ -94,6 +94,14 @@ export interface BlockRename {
 }
 
 /**
+ * BlockSelection identifies manuscript addresses selected for a batch operation.
+ * Addresses may arrive in any order; capture and paste use manuscript order.
+ */
+export interface BlockSelection {
+    "addresses": (number[] | null)[] | null;
+}
+
+/**
  * ChapterEdit is a proposed replacement for the chapter text returned by ReadMarkdown.
  */
 export interface ChapterEdit {

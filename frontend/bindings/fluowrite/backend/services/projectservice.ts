@@ -43,6 +43,15 @@ export function ConfirmClose(): $CancellablePromise<void> {
 }
 
 /**
+ * CopyManuscriptBlocks captures the selected sibling blocks for a later paste.
+ * A mixed-parent selection returns the typed invalid-sibling cause while leaving
+ * the previous snapshot intact.
+ */
+export function CopyManuscriptBlocks(selection: project$0.BlockSelection): $CancellablePromise<void> {
+    return $Call.ByID(994735893, selection);
+}
+
+/**
  * DeleteManuscriptBlocks archives and removes the selected manuscript blocks.
  */
 export function DeleteManuscriptBlocks(request: project$0.BlockDeletion): $CancellablePromise<project$0.BlockDeletionResult> {
@@ -96,6 +105,15 @@ export function NewProject(title: string): $CancellablePromise<project$0.Manifes
  */
 export function OpenProject(folder: string): $CancellablePromise<project$0.Manifest | null> {
     return $Call.ByID(1717687615, folder);
+}
+
+/**
+ * PasteManuscriptBlocks inserts the active project's captured snapshot above
+ * the destination selection. Completed actions are replayed by RequestID so a
+ * retry after an uncertain transport outcome cannot duplicate the paste.
+ */
+export function PasteManuscriptBlocks(request: $models.ManuscriptPasteRequest): $CancellablePromise<$models.ManuscriptPasteResult> {
+    return $Call.ByID(2366144895, request);
 }
 
 /**
