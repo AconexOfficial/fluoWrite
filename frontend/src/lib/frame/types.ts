@@ -99,4 +99,6 @@ export interface WindowControlsBridge {
   close(): Promise<void>;
   setBackgroundColour(r: number, g: number, b: number, a: number): Promise<void>;
   isMac(): boolean;
+  /** Reports whether the app is running in Wails debug mode. */
+  isDebug(): boolean;
 }

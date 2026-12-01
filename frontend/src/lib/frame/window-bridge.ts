@@ -28,6 +28,13 @@ export function createWailsWindowBridge(): WindowControlsBridge {
         return false;
       }
     },
+    isDebug: (): boolean => {
+      try {
+        return System.IsDebug();
+      } catch {
+        return false;
+      }
+    },
   };
 }
 

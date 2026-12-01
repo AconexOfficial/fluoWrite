@@ -50,6 +50,9 @@ func main() {
 		Frameless:        true,
 		BackgroundColour: application.NewRGB(23, 23, 23),
 		URL:              "/",
+		// Disable the default WebView2 context menu in production builds; Wails still
+		// preserves the debug-mode menu ("Inspect") when running in dev mode.
+		DefaultContextMenuDisabled: true,
 	}
 	services.SetupMainWindow(app, projectService, options, mainWindowMinWidth, mainWindowMinHeight)
 

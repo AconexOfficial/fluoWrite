@@ -44,6 +44,7 @@ vi.mock("@wailsio/runtime", () => ({
     },
   },
   System: {
+    IsDebug: () => false,
     IsMac: () => false,
     IsWindows: () => false,
   },

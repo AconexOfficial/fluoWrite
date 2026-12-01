@@ -38,6 +38,11 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Instruct @wailsio/runtime to hide the default browser context menu on all
+     elements (including CodeMirror contenteditable, inputs, selected text, and
+     portaled dialogs) in non-debug builds across hosts while leaving
+     --custom-contextmenu unaffected. */
+  --default-contextmenu: hide;
 }
 
 .dark {
