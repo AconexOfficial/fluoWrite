@@ -31,17 +31,30 @@ normal Build agent. To use the configured primary model, also select
    controls. After its first report, resume the same child by `sessionID` with
    the acceptance criteria. Rebuild and retest after changes that invalidate
    evidence. Use a fresh run for a new cold pass.
-5. Triage findings: send in-scope fixes to the implementer; keep independent
-   issues separate. Enable broader exploratory QA or independent issue filing
-   only when requested. Use `repository_manager` as the sole GitHub writer for
-    a run. Send the requested operation and its authorization, relevant issue
-    IDs, observed evidence, and unanswered questions. Distinguish a
-    user request for an individual issue from standing authorization to file
-    independent QA findings; only the latter gets the automatic QA footer.
-    Return findings without filing authority as candidates. Do not repeat a
-    remote mutation after a partial failure without checking current state.
-   Before every mutation, the manager must confirm it is covered by the
-   handoff's authorization; pause and ask if the authority is unclear.
+5. Triage findings: record each finding's disposition in the existing
+   `.slim/deepwork/<issue-or-slug>.md` work log as fix in scope, link to
+   existing work, file a new issue, defer, or dismiss; give a rationale for
+   defer or dismiss. Send in-scope fixes to the implementer. Retain findings
+   without filing authority as candidates in the work log. For findings with
+   plausible but weak evidence, request a targeted follow-up before finalizing
+   the disposition when practical. When standing authorization to file
+   independent QA findings exists, delegate or prepare work on independent,
+   well-evidenced findings in parallel without per-issue confirmation. Enable
+   broader exploratory QA or new filing authority only when requested. Use
+   `repository_manager` as the sole GitHub writer for the run; send the filing
+   request, its authorization, relevant issue IDs, observed evidence, and
+   unanswered questions in one batch. The manager processes the batch
+   sequentially: for each finding it performs the final duplicate check across
+   open and closed issues, returns any matching issue instead of filing, and
+   otherwise allocates a fresh FW number. It verifies each creation before
+   continuing and rechecks an uncertain result before retrying or allocating
+   another number. The manager returns a link per finding; log each returned
+   link in the work log. Distinguish a user request for an individual issue
+   from standing authorization to file independent QA findings; only the latter
+   gets the automatic QA footer. Before every mutation, the manager must
+   confirm it is covered by the handoff's authorization; pause and ask if the
+   authority is unclear. Do not repeat a remote mutation after a partial
+   failure without checking current state.
 6. Run `node scripts/verify.mjs` for full repository verification: all six
    checks, live output, and a pass/fail/blocked summary. Use targeted commands
    only while iterating; a blocked Windows Docker race check is not a pass.

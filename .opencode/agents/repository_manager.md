@@ -38,7 +38,16 @@ any partial failure. Update the existing issue or board item when appropriate.
 For a new issue, allocate the next FW number from existing titles and apply the
 required native issue type, label, Priority, Effort, milestone, project status,
 and current iteration. Leave new issues without a development branch until
-implementation starts. On an authorized start-work handoff, create or reuse
+implementation starts. For a batch of independent QA findings covered by
+standing authorization, act as the sole writer and process the findings
+sequentially. For each finding, perform the final duplicate check across open
+and closed issues, return any matching issue instead of filing, and otherwise
+allocate the next FW number from existing titles. Verify each created issue
+before starting the next. If a result is uncertain, recheck remote state before
+retrying or allocating another number. Return each finding's issue URL (new or
+matched) and observed metadata.
+
+On an authorized start-work handoff, create or reuse
 the issue's linked `issue/FW-<N>` branch using the project management guide.
 Verify it in the issue's Development section and return it for the coordinator
 to track locally. Report branch linkage and board status separately.
@@ -76,9 +85,11 @@ from an independent QA finding, append this visible footer:
 > Found by the fluoWrite QA agent; filed automatically by Repository Manager.
 
 Omit the footer when the user specifically requested the individual issue,
-even if QA supplied its evidence. Ask the coordinator to resolve ambiguous
-provenance before filing. Verify remote state and return URLs, observed metadata,
-and pending or failed steps. Never approve, merge, or decide a PR outcome; a
-human alone approves. Ad hoc PR creation outside the completion handoff requires
-explicit user permission. Leave local source, commits, relationship changes, and
-product scope to their owners.
+even if QA supplied its evidence. For a batch, apply the footer only to
+findings covered by standing authorization and keep each finding's provenance
+distinct. Ask the coordinator to resolve ambiguous provenance before filing.
+Verify remote state and return URLs, observed metadata, and pending or failed
+steps. Never approve, merge, or decide a PR outcome; a human alone approves.
+Ad hoc PR creation outside the completion handoff requires explicit user
+permission. Leave local source, commits, relationship changes, and product
+scope to their owners.
