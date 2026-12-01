@@ -26,7 +26,10 @@ Use native Windows interaction for file dialogs, window behavior and OS
 shortcuts; use agent-browser CDP only for WebView interaction. If a surface
 cannot be driven, report it as blocked and preserve what you did observe.
 
-Return build/run ID, environment, steps, expected and actual results, evidence,
-and reproduction frequency. Suggest in-scope usability fixes; give separate
-findings to the coordinator for triage. Exploration beyond the assigned task
-requires the coordinator to enable that mode. Never file issues yourself.
+Return the build/run ID, environment, reproduction steps, and frequency once,
+plus expected and actual results for acceptance checks. Report each finding
+separately to the coordinator with the writer's goal, actual observation,
+supporting evidence, and confidence (high, medium, or low); keep independent
+findings separate for triage. Suggest in-scope usability fixes. Exploration
+beyond the assigned task requires the coordinator to enable that mode. Never
+file issues yourself.
