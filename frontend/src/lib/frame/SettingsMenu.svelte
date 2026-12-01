@@ -1,34 +1,14 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
   import { DropdownMenu } from "bits-ui";
   import CheckIcon from "@lucide/svelte/icons/check";
   import { INTERFACE_LANGUAGES, localization } from "$lib/shared/i18n/localization.svelte";
-  import { createMenuHoverOpen } from "./menu-hover";
+  import { createMenuHoverSession } from "./menu-hover-session.svelte";
   import type { ThemeController } from "./theme.svelte";
 
   let { theme, modalOpen }: { theme: ThemeController; modalOpen: boolean } = $props();
 
-  let open = $state(false);
-  const hoverOpen = createMenuHoverOpen({
-    isOpen: () => open,
-    isFocused: () => document.hasFocus(),
-    open: () => {
-      open = true;
-    },
-  });
-
-  function handleOpenChange(next: boolean): void {
-    // Opening by click or keyboard supersedes any pending hover activation.
-    if (next) hoverOpen.cancel();
-  }
-
-  $effect(() => {
-    // A modal takeover must cancel a dwell armed earlier.
-    hoverOpen.setBlocked(modalOpen);
-  });
-
-  onDestroy(() => {
-    hoverOpen.destroy();
+  const hover = createMenuHoverSession({
+    isBlocked: () => modalOpen,
   });
 
   const itemClass =
@@ -50,24 +30,29 @@
   }
 </script>
 
-<svelte:window onblur={hoverOpen.cancel} />
-
-<DropdownMenu.Root bind:open onOpenChange={handleOpenChange}>
+<DropdownMenu.Root bind:open={hover.open} onOpenChange={hover.handleOpenChange}>
   <DropdownMenu.Trigger
+    bind:ref={hover.triggerEl}
     class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent"
-    onpointerenter={hoverOpen.handlePointerEnter}
-    onpointermove={hoverOpen.handlePointerMove}
-    onpointerleave={hoverOpen.handlePointerLeave}
-    onpointerdown={hoverOpen.handlePointerDown}
-    onkeydown={hoverOpen.handleKeyDown}
+    onpointerenter={hover.handlePointerEnter}
+    onpointermove={hover.handlePointerMove}
+    onpointerleave={hover.handlePointerLeave}
+    onpointerdown={hover.handlePointerDown}
+    onkeydown={hover.handleKeyDown}
   >
     {localization.t("settings.label")}
   </DropdownMenu.Trigger>
   <DropdownMenu.Portal>
     <DropdownMenu.Content
+      bind:ref={hover.contentEl}
       align="start"
       sideOffset={5}
       class="z-50 min-w-44 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+      onOpenAutoFocus={hover.handleOpenAutoFocus}
+      onCloseAutoFocus={hover.handleCloseAutoFocus}
+      onpointerenter={hover.cancelDismiss}
+      onpointerdown={hover.takeExplicitOwnership}
+      onkeydown={hover.takeExplicitOwnership}
     >
       <DropdownMenu.Group>
         <DropdownMenu.GroupHeading class="px-2 py-1.5 text-xs font-medium text-muted-foreground">

@@ -50,6 +50,30 @@ describe("createMenuHoverOpen", () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
+  it("opens immediately when another open menu hands off the pointer", () => {
+    const open = vi.fn();
+    const hover = createMenuHoverOpen({ isOpen: () => false, open });
+
+    expect(hover.handleHoverHandoff()).toBe(true);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(MENU_HOVER_OPEN_DELAY_MS * 2);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not hand off while blocked or already open", () => {
+    const blockedOpen = vi.fn();
+    const blocked = createMenuHoverOpen({ isOpen: () => false, open: blockedOpen });
+    blocked.setBlocked(true);
+    expect(blocked.handleHoverHandoff()).toBe(false);
+    expect(blockedOpen).not.toHaveBeenCalled();
+
+    const openMenu = vi.fn();
+    const alreadyOpen = createMenuHoverOpen({ isOpen: () => true, open: openMenu });
+    expect(alreadyOpen.handleHoverHandoff()).toBe(false);
+    expect(openMenu).not.toHaveBeenCalled();
+  });
+
   it("cancels a pending opening when the pointer leaves early", () => {
     const open = vi.fn();
     const hover = createMenuHoverOpen({ isOpen: () => false, open });
@@ -172,42 +196,6 @@ describe("createMenuHoverOpen", () => {
     expect(open).not.toHaveBeenCalled();
     vi.advanceTimersByTime(MENU_HOVER_OPEN_DELAY_MS - 100);
     expect(open).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not arm while the window is unfocused", () => {
-    let focused = false;
-    const open = vi.fn();
-    const hover = createMenuHoverOpen({
-      isOpen: () => false,
-      isFocused: () => focused,
-      open,
-    });
-
-    enterAndMove(hover);
-    vi.advanceTimersByTime(MENU_HOVER_OPEN_DELAY_MS * 2);
-    expect(open).not.toHaveBeenCalled();
-
-    focused = true;
-    hover.handlePointerMove(mouse());
-    vi.advanceTimersByTime(MENU_HOVER_OPEN_DELAY_MS);
-    expect(open).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not open if focus is lost before the dwell elapses", () => {
-    let focused = true;
-    const open = vi.fn();
-    const hover = createMenuHoverOpen({
-      isOpen: () => false,
-      isFocused: () => focused,
-      open,
-    });
-
-    enterAndMove(hover);
-    vi.advanceTimersByTime(MENU_HOVER_OPEN_DELAY_MS / 2);
-    focused = false;
-    vi.advanceTimersByTime(MENU_HOVER_OPEN_DELAY_MS * 2);
-
-    expect(open).not.toHaveBeenCalled();
   });
 
   it("cancels a pending opening when interaction context is lost", () => {
