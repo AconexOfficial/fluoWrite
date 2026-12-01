@@ -4,11 +4,12 @@
 # GTK 4 / WebKitGTK 6.0 backend even though the tests themselves are GUI-free.
 # Install the same Debian development baseline as Dockerfile.cross.
 #
-# Usage:
-#   docker build --tag fluowrite-local-race:go1.26.11 \
-#       --file build/docker/Dockerfile.race build/docker
-#   docker run --rm -v "$PWD:/source" -w /source \
-#       fluowrite-local-race:go1.26.11 go test -race ./backend/...
+# Usage (from the repository root):
+#   scripts\race-windows.bat backend
+#   scripts\race-windows.bat all
+#
+# The helper builds this image, mounts the checkout read-only, and reuses Go
+# module and build cache volumes.
 
 FROM golang:1.26.11-trixie
 
