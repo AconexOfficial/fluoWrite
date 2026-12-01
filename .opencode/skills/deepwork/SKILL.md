@@ -42,9 +42,14 @@ normal Build agent. To use the configured primary model, also select
     remote mutation after a partial failure without checking current state.
    Before every mutation, the manager must confirm it is covered by the
    handoff's authorization; pause and ask if the authority is unclear.
-6. Run every required check and verification, and record what passed, failed, or
-   could not be observed. Close the disposable instance gracefully, commit
-   verified increments, and push the linked `issue/FW-<N>` branch. A failed or
+6. Run `node scripts/verify.mjs` for full repository verification: all six
+   checks, live output, and a pass/fail/blocked summary. Use targeted commands
+   only while iterating; a blocked Windows Docker race check is not a pass.
+   See the Commands section in `AGENTS.md` for prerequisites, including the
+   ignored `frontend/dist` build output, which the verifier does not generate.
+   Native/manual QA remains separate. Record what passed, failed, or could not
+   be observed. Close the disposable instance gracefully, commit verified
+   increments, and push the linked `issue/FW-<N>` branch. A failed or
    unavailable required check blocks the standing handoff; alternative evidence
    must satisfy that check, and any waiver needs an explicit decision outside the
    handoff. The handoff must not bypass a required check. Once the issue is

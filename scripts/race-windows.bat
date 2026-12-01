@@ -22,8 +22,13 @@ set "RACE_PACKAGES="
 if /i "%~1"=="backend" set "RACE_PACKAGES=./backend/..."
 if /i "%~1"=="all" set "RACE_PACKAGES=./..."
 if not defined RACE_PACKAGES goto usage
-if not "%~2"=="" goto usage
+if not "%~3"=="" goto usage
+if "%~2"=="" goto preflight
+rem The full verifier already checked readiness with a timeout.
+if /i "%~1"=="all" if "%~2"=="--docker-ready" goto run_tests
+goto usage
 
+:preflight
 rem Docker preflight is the only failure path that returns 2.
 where docker >nul 2>&1
 if errorlevel 1 goto docker_cli_missing
@@ -31,6 +36,7 @@ if errorlevel 1 goto docker_cli_missing
 docker info >nul 2>&1
 if errorlevel 1 goto docker_unreachable
 
+:run_tests
 pushd "%SCRIPT_DIR%.." >nul 2>&1
 if errorlevel 1 goto repo_root_failed
 
