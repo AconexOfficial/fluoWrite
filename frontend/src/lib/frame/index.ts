@@ -5,6 +5,7 @@ export { default as RightSidebar } from "./RightSidebar.svelte";
 export { default as StatusBar } from "./StatusBar.svelte";
 export { default as TitleBar } from "./TitleBar.svelte";
 
+export { suppressDefaultContextMenu } from "./context-menu";
 export {
   createFrameLayout,
   type FrameLayoutController,

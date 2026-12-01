@@ -14,6 +14,7 @@
     createFrameLayout,
     createThemeController,
     createWailsWindowBridge,
+    suppressDefaultContextMenu,
     type ActivityRailItem,
   } from "$lib/frame/index.js";
   import ProjectMenu from "$lib/frame/ProjectMenu.svelte";
@@ -560,6 +561,10 @@
       void runProjectOperation(persistProject);
   }
 
+  function handleContextMenu(event: MouseEvent): void {
+    suppressDefaultContextMenu(event, windowBridge.isDebug());
+  }
+
   async function runProjectOperation(
     operation: () => Promise<void>,
     options: { allowCloseUncertain?: boolean } = {},
@@ -619,7 +624,7 @@
   });
 </script>
 
-<svelte:window onkeydown={handleSaveShortcut} />
+<svelte:window onkeydown={handleSaveShortcut} oncontextmenu={handleContextMenu} />
 <AppNotice bind:this={appNotice} />
 
 <MainFrame {layout} {railItems} bridge={windowBridge}>
