@@ -123,6 +123,27 @@ export function groupSpan(selected: readonly number[][]): GroupSpan | undefined 
   return siblings ? { address, indices: roots.map((row) => row.at(-1) ?? start) } : undefined;
 }
 
+/**
+ * Maps collapsed Group keys when siblings are inserted at start under parent.
+ * Keys before the insertion point and in other branches keep their address, so
+ * a batch insertion reveals the new blocks without expanding unrelated Groups.
+ */
+export function shiftCollapsedKeys(
+  keys: Iterable<string>,
+  parent: readonly number[],
+  start: number,
+  count: number,
+): string[] {
+  return Array.from(keys, (key) => {
+    const address = key.split(".").map(Number);
+    const index = address[parent.length];
+    if (index === undefined || !Number.isInteger(index) || index < start) return key;
+    if (!parent.every((part, depth) => address[depth] === part)) return key;
+    address[parent.length] = index + count;
+    return address.join(".");
+  });
+}
+
 /** Returns the last selected address in reading order at the shallowest selected depth. */
 export function insertionAnchorFor(selected: readonly number[][]): number[] | undefined {
   return selected.reduce<number[] | undefined>((anchor, row) => {

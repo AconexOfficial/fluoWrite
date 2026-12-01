@@ -3,12 +3,13 @@
   import FileTextIcon from "@lucide/svelte/icons/file-text";
   import FolderIcon from "@lucide/svelte/icons/folder";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import StatusMessage from "$lib/components/StatusMessage.svelte";
   import {
     blockAt,
     blockName,
+    shiftCollapsedKeys,
     type GroupDraft,
     type GroupSpan,
     type ManuscriptBlock,
@@ -29,6 +30,7 @@
     selected,
     activePath,
     busy,
+    clipboardRetry,
     groupDraft,
     editGroup,
     submitGroup,
@@ -38,6 +40,8 @@
     explainBlockedMove,
     deleteSelection,
     selectMany,
+    copySelection,
+    pasteSelection,
     exportChanges,
     setExport,
     renameBlock,
@@ -48,6 +52,7 @@
     selected: number[][];
     activePath: string | undefined;
     busy: boolean;
+    clipboardRetry: boolean;
     groupDraft: GroupDraft | undefined;
     editGroup: (title: string) => void;
     submitGroup: () => void;
@@ -57,6 +62,8 @@
     explainBlockedMove: () => void;
     deleteSelection: () => void;
     selectMany: (addresses: number[][]) => void;
+    copySelection: () => Promise<void>;
+    pasteSelection: () => Promise<void>;
     exportChanges: ReadonlyMap<string, boolean>;
     setExport: (path: string, original: boolean, include: boolean) => void;
     renameBlock: (id: string, title: string) => Promise<boolean>;
@@ -91,7 +98,16 @@
   let lastHighlighted: string | undefined;
   let dragSources: number[][] | undefined;
   let blockedDrag = $state(false);
+  let copyWarning = $state(false);
+  let copyWarningTimer: ReturnType<typeof setTimeout> | undefined;
+  const treeWarning = $derived(blockedDrag || copyWarning);
   let dropPreview = $state<{ move: ManuscriptMove; top: number }>();
+
+  const copyWarningDuration = 500; // Long enough to notice without delaying input.
+
+  onDestroy(() => {
+    clearTimeout(copyWarningTimer);
+  });
 
   const renameStatusID = $props.id();
   let renameOpen = $state(false);
@@ -284,9 +300,9 @@
 
   function handlePanelClick(event: MouseEvent): void {
     pointerDownInRename = false;
-    if (rowsLocked || !outlineRoot) return;
+    if (!outlineRoot) return;
     if (event.target === outlineRoot || event.target === outlineRoot.parentElement) {
-      clearSelection();
+      if (!rowsLocked) clearSelection();
       outlineRoot.focus();
     }
   }
@@ -297,22 +313,37 @@
     }
   }
 
+  function remapCollapsed(parent: readonly number[], start: number, count: number): void {
+    const keys = shiftCollapsedKeys(collapsed, parent, start, count);
+    collapsed.clear();
+    for (const key of keys) collapsed.add(key);
+  }
+
   export function revealInsertion(address: readonly number[]): void {
     rangeAnchor = undefined;
-    const parent = address.slice(0, -1);
-    const insertedIndex = address.at(-1) ?? 0;
-    const shifted: string[] = [];
-    for (const key of collapsed) {
-      const current = key.split(".").map(Number);
-      const index = current[parent.length];
-      if (index === undefined || index < insertedIndex) continue;
-      if (!parent.every((part, depth) => current[depth] === part)) continue;
-      collapsed.delete(key);
-      current[parent.length] = index + 1;
-      shifted.push(current.join("."));
-    }
-    for (const key of shifted) collapsed.add(key);
+    remapCollapsed(address.slice(0, -1), address.at(-1) ?? 0, 1);
     expandParent(address);
+  }
+
+  export function revealPaste(addresses: readonly number[][]): void {
+    const first = addresses[0];
+    if (!first?.length) return;
+    rangeAnchor = undefined;
+    remapCollapsed(first.slice(0, -1), first.at(-1) ?? 0, addresses.length);
+    expandParent(first);
+    if (outlineRoot?.contains(document.activeElement)) {
+      outlineRoot.focus({ preventScroll: true });
+    }
+    showRow(first);
+  }
+
+  /** Briefly warns in place without locking input or moving focus. */
+  export function flashInvalidCopy(): void {
+    copyWarning = true;
+    clearTimeout(copyWarningTimer);
+    copyWarningTimer = setTimeout(() => {
+      copyWarning = false;
+    }, copyWarningDuration);
   }
 
   export function revealGrouping({ address, indices }: GroupSpan): void {
@@ -561,9 +592,55 @@
     }
   }
 
+  async function runClipboardCommand(
+    command: () => Promise<void>,
+    restoreFocus: boolean,
+  ): Promise<void> {
+    const focused = document.activeElement;
+    // Row controls are disabled while the operation runs, so hold focus on the
+    // container to keep the shortcut target and keyboard navigation alive.
+    outlineRoot?.focus({ preventScroll: true });
+    try {
+      await command();
+    } finally {
+      // Only return focus when the operation left it on the container; a user
+      // who moved focus elsewhere during the save keeps their new target.
+      if (
+        restoreFocus &&
+        document.activeElement === outlineRoot &&
+        focused instanceof HTMLElement &&
+        focused.isConnected
+      ) {
+        focused.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function handleClipboardShortcut(event: KeyboardEvent): boolean {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
+    const key = event.key.toLowerCase();
+    if (key !== "c" && key !== "v") return false;
+    // Editable controls keep their native clipboard behavior.
+    if (
+      event.target instanceof Element &&
+      event.target.closest("input, textarea, select, [contenteditable]")
+    )
+      return false;
+    if (treeKeysLocked && !(key === "v" && clipboardRetry)) return false;
+    if (selected.length === 0) return false;
+    event.preventDefault();
+    if (event.repeat) return true;
+    if (key === "c") void runClipboardCommand(copySelection, true);
+    else void runClipboardCommand(pasteSelection, false);
+    return true;
+  }
+
   function navigate(event: KeyboardEvent): void {
     if (!(event.target instanceof Node) || !outlineRoot?.contains(event.target)) return;
-    if (treeKeysLocked || event.isComposing || event.defaultPrevented) return;
+    if (event.isComposing || event.defaultPrevented) return;
+    // The paste retry shortcut stays available while the clipboard is fenced.
+    if (handleClipboardShortcut(event)) return;
+    if (treeKeysLocked) return;
     if (event.key === "Escape") {
       clearSelection();
       return;
@@ -912,14 +989,14 @@
       {renameMessage}
     </div>
   {/if}
-  {#if blockedDrag}
+  {#if treeWarning}
     <div aria-hidden="true" class="pointer-events-none sticky top-1/2 z-10 flex h-0 justify-center">
       <TriangleAlertIcon
         class="size-14 shrink-0 -translate-y-1/2 text-amber-700 dark:text-amber-400"
       />
     </div>
   {/if}
-  <div class={blockedDrag ? "opacity-50 blur-[1px] grayscale" : undefined}>
+  <div class={treeWarning ? "opacity-50 blur-[1px] grayscale" : undefined}>
     {@render outline(blocks, [])}
   </div>
   {#if dropPreview && dropPreview.move.position !== "inside"}

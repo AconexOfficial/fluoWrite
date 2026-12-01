@@ -30,3 +30,25 @@ func RenameBlockWithWriterForTest(
 func ValidBlockIDForTest(id string) bool {
 	return validBlockID(id)
 }
+
+// CapturedSnapshotForTest returns the project's current copy snapshot and whether one exists.
+func CapturedSnapshotForTest(project *Project) (BlockSnapshot, bool) {
+	project.mutex.Lock()
+	defer project.mutex.Unlock()
+
+	if project.copySnapshot == nil {
+		return BlockSnapshot{}, false
+	}
+
+	return *project.copySnapshot, true
+}
+
+// SnapshotContentsWithLimitForTest reads Markdown with a controllable aggregate limit.
+func SnapshotContentsWithLimitForTest(
+	ctx context.Context, project *Project, blocks []Block, maxBytes int,
+) (map[string]string, error) {
+	project.mutex.Lock()
+	defer project.mutex.Unlock()
+
+	return project.snapshotContents(ctx, blocks, maxBytes)
+}

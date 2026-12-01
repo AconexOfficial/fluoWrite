@@ -1,9 +1,11 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"fluowrite/backend/internal/project"
 	"fluowrite/backend/internal/windowstate"
+	"fmt"
 	"time"
 )
 
@@ -31,6 +33,72 @@ func HasActiveProjectForTest(service *ProjectService) bool {
 // IsNoProjectErrorForTest reports whether err is the no-project sentinel.
 func IsNoProjectErrorForTest(err error) bool {
 	return errors.Is(err, errNoProject)
+}
+
+// PasteReplayCapacityForTest exposes the bounded retained paste result count.
+const PasteReplayCapacityForTest = maxPasteReplayEntries
+
+// PasteReplayIDCapacityForTest exposes the bounded paste request ID history.
+const PasteReplayIDCapacityForTest = maxPasteReplayIDs
+
+// SetClockForTest overrides the service clock for deterministic replay expiry tests.
+func SetClockForTest(service *ProjectService, now func() time.Time) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	service.now = now
+}
+
+// SetPasteBlocksForTest overrides the project paste call for service tests.
+func SetPasteBlocksForTest(
+	service *ProjectService,
+	paste func(context.Context, project.BlockPaste, time.Time) (project.BlockPasteResult, error),
+) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	service.pasteBlocksFn = paste
+}
+
+// PasteReplayStatsForTest describes cached paste replay state.
+type PasteReplayStatsForTest struct {
+	Entries   int
+	Results   int
+	Uncertain bool
+}
+
+// SeedPasteReplayForTest fills the bounded request-ID history with synthetic IDs.
+func SeedPasteReplayForTest(service *ProjectService, count int) {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	if service.pasteReplay == nil {
+		service.pasteReplay = &pasteReplayCache{entries: make(map[string]pasteReplayEntry)}
+	}
+	for index := range count {
+		requestID := fmt.Sprintf("seed-%d", index)
+		service.pasteReplay.entries[requestID] = pasteReplayEntry{}
+		service.pasteReplay.order = append(service.pasteReplay.order, requestID)
+	}
+}
+
+// PasteReplayStats reports cached entries, unexpired results, and the uncertainty fence.
+func PasteReplayStats(service *ProjectService) PasteReplayStatsForTest {
+	service.mutex.Lock()
+	defer service.mutex.Unlock()
+
+	stats := PasteReplayStatsForTest{Uncertain: service.pasteUncertain}
+	if service.pasteReplay == nil {
+		return stats
+	}
+	for _, entry := range service.pasteReplay.entries {
+		stats.Entries++
+		if entry.result != nil {
+			stats.Results++
+		}
+	}
+
+	return stats
 }
 
 // LatestWriterForTest wraps the live-save coalescer for external tests.
