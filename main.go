@@ -7,7 +7,6 @@ import (
 	"log"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // Wails uses Go's `embed` package to embed the frontend files into the binary.
@@ -17,6 +16,13 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+const (
+	mainWindowWidth     = 1280
+	mainWindowHeight    = 720
+	mainWindowMinWidth  = 640
+	mainWindowMinHeight = 480
+)
 
 // main configures and runs the Fluowrite desktop application window.
 func main() {
@@ -34,22 +40,18 @@ func main() {
 	})
 	app.RegisterService(application.NewService(projectService))
 
-	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	options := application.WebviewWindowOptions{
 		Name:             "main",
 		Title:            "fluoWrite",
-		Width:            1280,
-		Height:           720,
-		MinWidth:         640,
-		MinHeight:        480,
+		Width:            mainWindowWidth,
+		Height:           mainWindowHeight,
+		MinWidth:         mainWindowMinWidth,
+		MinHeight:        mainWindowMinHeight,
 		Frameless:        true,
 		BackgroundColour: application.NewRGB(23, 23, 23),
 		URL:              "/",
-	})
-	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if !services.AllowClose(projectService) {
-			event.Cancel()
-		}
-	})
+	}
+	services.SetupMainWindow(app, projectService, options, mainWindowMinWidth, mainWindowMinHeight)
 
 	err := app.Run()
 	if err != nil {
