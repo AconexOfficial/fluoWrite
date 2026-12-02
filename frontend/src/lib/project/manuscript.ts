@@ -99,10 +99,19 @@ export interface GroupSpan {
   indices: number[];
 }
 
-export interface GroupDraft {
+/**
+ * An inline initial-naming draft for a new Text or Group. Insertion drafts keep
+ * the captured anchor and after flag; Group Selection drafts keep the selected
+ * addresses and span used to render and submit the wrapper.
+ */
+export interface CreationDraft {
+  kind: "text" | "group";
   address: number[];
   title: string;
+  anchor?: number[];
+  after?: boolean;
   span?: GroupSpan;
+  addresses?: number[][];
 }
 
 /** Finds the selected siblings in reading order, ignoring covered descendants. */

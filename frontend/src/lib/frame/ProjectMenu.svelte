@@ -1,6 +1,11 @@
 <script lang="ts">
   import { DropdownMenu } from "bits-ui";
   import { localization } from "$lib/shared/i18n/localization.svelte";
+  import {
+    guardMenuTriggerClick,
+    guardMenuTriggerKey,
+    guardMenuTriggerPointer,
+  } from "./menu-trigger-guard";
   import { createMenuHoverSession } from "./menu-hover-session.svelte";
 
   let {
@@ -14,6 +19,9 @@
     shortcut,
     busy,
     modalOpen,
+    pointerBlocked,
+    activationBlocked,
+    keyboardBlocked,
   }: {
     openProject: () => void;
     newProject: () => void;
@@ -25,26 +33,42 @@
     shortcut: string;
     busy: boolean;
     modalOpen: boolean;
+    pointerBlocked: () => boolean;
+    activationBlocked: () => boolean;
+    keyboardBlocked: () => boolean;
   } = $props();
 
   const hover = createMenuHoverSession({
-    isBlocked: () => busy || modalOpen,
+    isBlocked: () => busy || modalOpen || keyboardBlocked(),
   });
 </script>
 
 <DropdownMenu.Root bind:open={hover.open} onOpenChange={hover.handleOpenChange}>
-  <DropdownMenu.Trigger
-    bind:ref={hover.triggerEl}
-    disabled={busy}
-    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent disabled:opacity-50 aria-expanded:bg-sidebar-accent"
-    onpointerenter={hover.handlePointerEnter}
-    onpointermove={hover.handlePointerMove}
-    onpointerleave={hover.handlePointerLeave}
-    onpointerdown={hover.handlePointerDown}
-    onkeydown={hover.handleKeyDown}
+  <span
+    class="contents"
+    onpointerdowncapture={(event) => {
+      guardMenuTriggerPointer(event, pointerBlocked());
+    }}
+    onkeydowncapture={(event) => {
+      guardMenuTriggerKey(event, keyboardBlocked());
+    }}
+    onclickcapture={(event) => {
+      guardMenuTriggerClick(event, activationBlocked());
+    }}
   >
-    {localization.t("project.menu")}
-  </DropdownMenu.Trigger>
+    <DropdownMenu.Trigger
+      bind:ref={hover.triggerEl}
+      disabled={busy && !pointerBlocked()}
+      class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent disabled:opacity-50 aria-expanded:bg-sidebar-accent"
+      onpointerenter={hover.handlePointerEnter}
+      onpointermove={hover.handlePointerMove}
+      onpointerleave={hover.handlePointerLeave}
+      onpointerdown={hover.handlePointerDown}
+      onkeydown={hover.handleKeyDown}
+    >
+      {localization.t("project.menu")}
+    </DropdownMenu.Trigger>
+  </span>
   <DropdownMenu.Portal>
     <DropdownMenu.Content
       bind:ref={hover.contentEl}

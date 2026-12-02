@@ -181,7 +181,7 @@ func TestDecodeInvalidManifest(t *testing.T) {
 }
 
 func TestManifestEncodeBounds(t *testing.T) {
-	block := project.Block{ID: testBlockID(0), Type: project.GroupBlock, Title: "Chapter"}
+	block := project.Block{ID: testBlockID(0), Type: project.GroupBlock, Title: chapterName}
 	for depth := 1; depth <= 100; depth++ {
 		block = project.Block{
 			ID: testBlockID(depth), Type: project.GroupBlock, Title: partTitle,

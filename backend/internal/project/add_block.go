@@ -15,12 +15,42 @@ import (
 
 // BlockCreation requests a block at the root, inside the selected group, or after the selected text.
 // Anchor is the zero-based address of the selected block; an empty anchor targets the root.
-// After inserts a sibling even when the anchor is a Group.
+// After inserts a sibling even when the anchor is a Group. To set DisplayName,
+// leave the legacy Title empty. DisplayName follows the block-name rules; an
+// explicit blank value stores the blank display name.
 type BlockCreation struct {
-	Type   string `json:"type"`
-	Title  string `json:"title,omitempty"`
-	Anchor []int  `json:"anchor,omitempty"`
-	After  bool   `json:"after,omitempty"`
+	Type        string  `json:"type"`
+	Title       string  `json:"title,omitempty"`
+	DisplayName *string `json:"displayName,omitempty"`
+	Anchor      []int   `json:"anchor,omitempty"`
+	After       bool    `json:"after,omitempty"`
+}
+
+// creationName is a block name resolved from the legacy Title or an explicit
+// DisplayName. Explicit values are already normalized and may be blank.
+type creationName struct {
+	value    string
+	explicit bool
+}
+
+// resolveCreationName rejects requests that set both name fields and normalizes
+// an explicit DisplayName before any file or manifest write. A nil DisplayName
+// keeps the legacy Title behavior for existing callers.
+func resolveCreationName(displayName *string, legacyTitle string) (creationName, error) {
+	if displayName == nil {
+		return creationName{value: legacyTitle}, nil
+	}
+	if legacyTitle != "" {
+		return creationName{}, fmt.Errorf(
+			"%w: block creation cannot combine title with displayName", errInvalidManifest,
+		)
+	}
+	name, err := normalizeBlockName(*displayName)
+	if err != nil {
+		return creationName{}, err
+	}
+
+	return creationName{value: name, explicit: true}, nil
 }
 
 // BlockAddition returns the saved manifest and the address of the new block.
@@ -40,6 +70,10 @@ func (project *Project) addBlockWithWriter(
 	project.mutex.Lock()
 	defer project.mutex.Unlock()
 
+	name, err := resolveCreationName(request.DisplayName, request.Title)
+	if err != nil {
+		return BlockAddition{}, err
+	}
 	next := project.manifest
 	next.Manuscript = cloneBlocks(next.Manuscript)
 	siblings, address, err := request.insertionPoint(&next.Manuscript)
@@ -51,7 +85,7 @@ func (project *Project) addBlockWithWriter(
 		return BlockAddition{}, err
 	}
 
-	block, err := project.createBlock(ctx, request)
+	block, err := project.createBlock(ctx, request.Type, name)
 	if err != nil {
 		return BlockAddition{}, err
 	}
@@ -59,10 +93,7 @@ func (project *Project) addBlockWithWriter(
 	next.LastSaved = now.UTC()
 	err = project.saveOutline(ctx, next, writeManifest)
 	if err != nil {
-		if block.Path != "" {
-			err = errors.Join(err, project.root.Remove(filepath.FromSlash(block.Path)))
-		}
-		return BlockAddition{}, err
+		return BlockAddition{}, project.rollbackNewBlock(block, err)
 	}
 
 	if block.Path != "" {
@@ -73,30 +104,44 @@ func (project *Project) addBlockWithWriter(
 	return BlockAddition{Manifest: next, Address: address}, nil
 }
 
-func (project *Project) createBlock(ctx context.Context, request BlockCreation) (Block, error) {
+// rollbackNewBlock removes a Text file created before a failed manifest write.
+func (project *Project) rollbackNewBlock(block Block, writeErr error) error {
+	if block.Path == "" {
+		return writeErr
+	}
+
+	return errors.Join(writeErr, project.root.Remove(filepath.FromSlash(block.Path)))
+}
+
+func (project *Project) createBlock(
+	ctx context.Context, blockType string, name creationName,
+) (Block, error) {
 	id, err := newBlockID()
 	if err != nil {
 		return Block{}, err
 	}
-	switch request.Type {
+	switch blockType {
 	case GroupBlock:
-		return project.createGroupBlock(id, request.Title)
+		return project.createGroupBlock(id, name)
 	case MarkdownBlock:
-		return project.createTextBlock(ctx, id, request.Title)
+		return project.createTextBlock(ctx, id, name)
 	default:
 		return Block{}, fmt.Errorf("%w: invalid new manuscript block", errInvalidManifest)
 	}
 }
 
-func (project *Project) createGroupBlock(id, rawTitle string) (Block, error) {
-	// A control character is never a valid part of a display name, even when
-	// trimming would otherwise turn the request into a blank or default name.
-	if strings.ContainsFunc(rawTitle, unicode.IsControl) {
-		return Block{}, fmt.Errorf("%w: block name contains control characters", errInvalidManifest)
-	}
-	title := strings.TrimSpace(rawTitle)
-	if title == "" {
-		title = defaultGroupTitle(project.manifest.Manuscript)
+func (project *Project) createGroupBlock(id string, name creationName) (Block, error) {
+	title := name.value
+	if !name.explicit {
+		// Legacy Title keeps auto-numbering for blank names and rejects control
+		// characters before trimming can hide them.
+		if strings.ContainsFunc(title, unicode.IsControl) {
+			return Block{}, fmt.Errorf("%w: block name contains control characters", errInvalidManifest)
+		}
+		title = strings.TrimSpace(title)
+		if title == "" {
+			title = defaultGroupTitle(project.manifest.Manuscript)
+		}
 	}
 	title, err := normalizeBlockName(title)
 	if err != nil {
@@ -106,15 +151,24 @@ func (project *Project) createGroupBlock(id, rawTitle string) (Block, error) {
 	return Block{ID: id, Type: GroupBlock, Title: title}, nil
 }
 
-func (project *Project) createTextBlock(ctx context.Context, id, rawTitle string) (Block, error) {
-	if strings.ContainsFunc(rawTitle, unicode.IsControl) {
-		return Block{}, fmt.Errorf("%w: block name contains control characters", errInvalidManifest)
+func (project *Project) createTextBlock(ctx context.Context, id string, name creationName) (Block, error) {
+	title := ""
+	if name.explicit {
+		title = name.value
+	} else {
+		if strings.ContainsFunc(name.value, unicode.IsControl) {
+			return Block{}, fmt.Errorf("%w: block name contains control characters", errInvalidManifest)
+		}
+		if strings.TrimSpace(name.value) != "" {
+			return Block{}, fmt.Errorf("%w: invalid new manuscript block", errInvalidManifest)
+		}
 	}
-	if strings.TrimSpace(rawTitle) != "" {
-		return Block{}, fmt.Errorf("%w: invalid new manuscript block", errInvalidManifest)
+	filename, err := project.createText(ctx)
+	if err != nil {
+		return Block{}, err
 	}
-	name, err := project.createText(ctx)
-	return Block{ID: id, Type: MarkdownBlock, Path: name, Export: new(true)}, err
+
+	return Block{ID: id, Type: MarkdownBlock, Title: title, Path: filename, Export: new(true)}, nil
 }
 
 func defaultGroupTitle(blocks []Block) string {

@@ -10,18 +10,20 @@
     blockAt,
     blockName,
     shiftCollapsedKeys,
-    type GroupDraft,
+    type CreationDraft,
     type GroupSpan,
     type ManuscriptBlock,
   } from "./manuscript";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import { dragMoveSources, keyboardMove, type ManuscriptMove } from "./manuscript-move";
   import { boundaryMove, outsideSource } from "./manuscript-drop";
+  import { creationPointerAction } from "./creation";
   import {
-    failedRenameDisposition,
     normalizeBlockName,
+    renameBlurAction,
     renamePointerAction,
     renameTargets,
+    type BlockNameProblem,
     type RenameTarget,
   } from "./rename";
 
@@ -31,10 +33,14 @@
     activePath,
     busy,
     clipboardRetry,
-    groupDraft,
-    editGroup,
-    submitGroup,
-    cancelGroup,
+    activationBlocked,
+    pointerBlocked,
+    modalPointerBlocked,
+    onNamingPointerSequence,
+    creationDraft,
+    editCreation,
+    submitCreation,
+    cancelCreation,
     openText,
     moveBlock,
     explainBlockedMove,
@@ -46,6 +52,7 @@
     setExport,
     renameBlock,
     onRenameSettled,
+    renameOpen = $bindable(false),
     renameBusy = $bindable(false),
   }: {
     blocks: ManuscriptBlock[];
@@ -53,10 +60,14 @@
     activePath: string | undefined;
     busy: boolean;
     clipboardRetry: boolean;
-    groupDraft: GroupDraft | undefined;
-    editGroup: (title: string) => void;
-    submitGroup: () => void;
-    cancelGroup: () => void;
+    activationBlocked: () => boolean;
+    pointerBlocked: () => boolean;
+    modalPointerBlocked: boolean;
+    onNamingPointerSequence: (outsideNaming: boolean) => void;
+    creationDraft: CreationDraft | undefined;
+    editCreation: (title: string) => void;
+    submitCreation: () => void;
+    cancelCreation: () => void;
     openText: (path: string) => void;
     moveBlock: (move: ManuscriptMove, reveal: boolean, sources: number[][]) => void;
     explainBlockedMove: () => void;
@@ -68,11 +79,15 @@
     setExport: (path: string, original: boolean, include: boolean) => void;
     renameBlock: (id: string, title: string) => Promise<boolean>;
     onRenameSettled: (saved: boolean) => void;
+    renameOpen?: boolean;
     renameBusy?: boolean;
   } = $props();
 
   const collapsed = new SvelteSet<string>();
-  const rowsLocked = $derived(busy || groupDraft !== undefined);
+  // Pointer targets stay enabled during naming so an outside press still
+  // reaches the window handler; their actions check rowsLocked before changing
+  // the tree.
+  const rowsLocked = $derived(busy || creationDraft !== undefined || renameOpen);
   const selectedKeys = $derived(new Set(selected.map((address) => address.join("."))));
   const visible = $derived(visibleAddresses(blocks, []));
   const firstVisibleKey = $derived(visible[0]?.join("."));
@@ -107,35 +122,46 @@
 
   onDestroy(() => {
     clearTimeout(copyWarningTimer);
+    // If the tree unmounts, do not leave App-level transition guards latched
+    // after the field no longer exists.
+    renameOpen = false;
+    renameBusy = false;
   });
 
   const renameStatusID = $props.id();
-  let renameOpen = $state(false);
+  const creationStatusID = `${renameStatusID}-creation`;
   let renameQueue = $state.raw<RenameTarget[]>([]);
   let renameIndex = $state(0);
   let renameTitle = $state("");
   let renameField = $state<HTMLLabelElement>();
+  let creationField = $state<HTMLLabelElement>();
   let pointerDownInRename = false;
+  let pointerOutsideRename = false;
+  let renameFailed = false;
   let finishAfterSubmit = false;
   let focusAfterFinish = true;
   let renameSwitching = false;
 
-  const treeKeysLocked = $derived(rowsLocked || renameOpen);
   const renameTarget = $derived(renameQueue[renameIndex]);
   const normalizedRename = $derived(normalizeBlockName(renameTitle));
   const renameProblem = $derived(normalizedRename.problem);
-  const renameMessage = $derived(
-    renameProblem === "control"
-      ? localization.t("manuscript.renameControl")
-      : renameProblem === "tooLong"
-        ? localization.t("manuscript.renameTooLong")
-        : "",
+  const renameMessage = $derived(nameProblemMessage(renameProblem));
+  const normalizedCreation = $derived(
+    creationDraft ? normalizeBlockName(creationDraft.title) : undefined,
   );
+  const creationProblem = $derived(normalizedCreation?.problem);
+  const creationMessage = $derived(nameProblemMessage(creationProblem));
+
+  function nameProblemMessage(problem: BlockNameProblem | undefined): string {
+    if (problem === "control") return localization.t("manuscript.renameControl");
+    if (problem === "tooLong") return localization.t("manuscript.renameTooLong");
+    return "";
+  }
   const renameKey = $derived(renameTarget?.address.join("."));
 
   function startDrag(event: DragEvent): void {
     const key = rowKey(event.target);
-    if (treeKeysLocked || key === undefined || !event.dataTransfer) {
+    if (rowsLocked || pointerBlocked() || key === undefined || !event.dataTransfer) {
       event.preventDefault();
       return;
     }
@@ -271,6 +297,7 @@
   }
 
   function activateRow(event: MouseEvent | KeyboardEvent, address: number[]): void {
+    if (rowsLocked || activationBlocked()) return;
     if (event instanceof MouseEvent && event.detail > 1) return;
     const key = address.join(".");
     if (event.shiftKey) {
@@ -302,7 +329,8 @@
     pointerDownInRename = false;
     if (!outlineRoot) return;
     if (event.target === outlineRoot || event.target === outlineRoot.parentElement) {
-      if (!rowsLocked) clearSelection();
+      if (rowsLocked || activationBlocked()) return;
+      clearSelection();
       outlineRoot.focus();
     }
   }
@@ -369,7 +397,7 @@
     expandParent(address);
   }
 
-  function focusGroupInput(input: HTMLInputElement): void {
+  function focusCreationInput(input: HTMLInputElement): void {
     requestAnimationFrame(() => {
       if (input.isConnected) input.focus();
     });
@@ -396,6 +424,7 @@
   }
 
   function toggleGroup(key: string, expanded: boolean): void {
+    if (rowsLocked || activationBlocked()) return;
     if (!expanded) {
       collapsed.delete(key);
       return;
@@ -415,7 +444,7 @@
   }
 
   function beginRename(): void {
-    if (treeKeysLocked || selected.length === 0) return;
+    if (rowsLocked || selected.length === 0) return;
     const targets = renameTargets(blocks, selected);
     const first = targets[0];
     if (!first) return;
@@ -426,6 +455,8 @@
     finishAfterSubmit = false;
     focusAfterFinish = true;
     pointerDownInRename = false;
+    pointerOutsideRename = false;
+    renameFailed = false;
     renameSwitching = false;
     renameOpen = true;
     void tick().then(() => {
@@ -459,6 +490,8 @@
     renameTitle = "";
     finishAfterSubmit = false;
     pointerDownInRename = false;
+    pointerOutsideRename = false;
+    renameFailed = false;
     renameSwitching = false;
     if (restoreFocus) restoreTreeFocus(focusAddress);
   }
@@ -515,30 +548,31 @@
     return finishAfterSubmit;
   }
 
-  async function submitRename(mode: "advance" | "finish"): Promise<void> {
+  async function submitRename(mode: "advance" | "finish", restoreFocus = true): Promise<void> {
     const target = renameTarget;
     if (!renameOpen || busy || renameBusy || !target || renameProblem) return;
     const title = normalizedRename.title;
     if (title === target.name) {
-      completeRenameStep(mode, true);
+      completeRenameStep(mode, restoreFocus);
       return;
     }
 
     renameBusy = true;
+    renameFailed = false;
     finishAfterSubmit = false;
-    focusAfterFinish = mode === "finish";
+    focusAfterFinish = mode === "finish" && restoreFocus;
     const saved = await renameBlock(target.id, title).finally(() => {
       renameBusy = false;
     });
     if (!saved) {
-      const disposition = failedRenameDisposition(finishAfterSubmit);
+      renameFailed = true;
       finishAfterSubmit = false;
-      if (disposition === "finishWithoutFocus") finishRename(false);
-      // The error remains visible; an outside press ends the sequence without
-      // moving focus back to the tree, while an uninterrupted failure retries.
+      // Keep the field and its text available for retry, including when an
+      // outside press interrupted an in-flight Tab or Enter save.
       onRenameSettled(false);
       return;
     }
+    renameFailed = false;
     if (mode === "finish" || finishWasRequested()) finishRename(focusAfterFinish);
     else advanceRename();
     onRenameSettled(true);
@@ -569,27 +603,56 @@
   }
 
   function handleRenameBlur(event: FocusEvent): void {
-    if (!renameOpen || renameBusy || renameSwitching || pointerDownInRename) return;
+    if (!renameOpen) return;
     const next = event.relatedTarget;
     if (next instanceof Node && renameField?.contains(next)) return;
-    cancelRename(false);
+    const action = renameBlurAction(
+      pointerDownInRename,
+      pointerOutsideRename,
+      renameBusy,
+      renameSwitching,
+      renameProblem !== undefined,
+      renameFailed,
+      modalPointerBlocked,
+    );
+    if (action === "cancel") cancelRename(false);
   }
 
   function handleWindowPointerDown(event: PointerEvent): void {
-    if (!renameOpen) return;
-    const inside =
-      renameField !== undefined &&
-      event.target instanceof Node &&
-      renameField.contains(event.target);
-    pointerDownInRename = inside;
-    // A save already in flight is not canceled; it finishes without advancing.
-    const action = renamePointerAction(inside, renameBusy);
-    if (action === "finishAfterSubmit") {
-      finishAfterSubmit = true;
-      focusAfterFinish = false;
-    } else if (action === "cancel") {
-      cancelRename(false);
+    if (event.button !== 0) return;
+    if (modalPointerBlocked) {
+      onNamingPointerSequence(false);
+      return;
     }
+    if (renameOpen) {
+      const inside =
+        renameField !== undefined &&
+        event.target instanceof Node &&
+        renameField.contains(event.target);
+      onNamingPointerSequence(!inside);
+      pointerDownInRename = inside;
+      pointerOutsideRename = !inside;
+      const action = renamePointerAction(inside, renameBusy, renameProblem !== undefined);
+      if (action === "finishAfterSubmit") {
+        finishAfterSubmit = true;
+        focusAfterFinish = false;
+      } else if (action === "submit") {
+        focusAfterFinish = false;
+        void submitRename("finish", false);
+      }
+      return;
+    }
+    if (creationDraft) {
+      const inside =
+        creationField !== undefined &&
+        event.target instanceof Node &&
+        creationField.contains(event.target);
+      onNamingPointerSequence(!inside);
+      const action = creationPointerAction(inside, busy, creationProblem !== undefined);
+      if (action === "submit") submitCreation();
+      return;
+    }
+    onNamingPointerSequence(false);
   }
 
   async function runClipboardCommand(
@@ -626,7 +689,7 @@
       event.target.closest("input, textarea, select, [contenteditable]")
     )
       return false;
-    if (treeKeysLocked && !(key === "v" && clipboardRetry)) return false;
+    if (rowsLocked && !(key === "v" && clipboardRetry)) return false;
     if (selected.length === 0) return false;
     event.preventDefault();
     if (event.repeat) return true;
@@ -638,9 +701,21 @@
   function navigate(event: KeyboardEvent): void {
     if (!(event.target instanceof Node) || !outlineRoot?.contains(event.target)) return;
     if (event.isComposing || event.defaultPrevented) return;
+    if (event.key === "Escape" && !busy && !renameBusy) {
+      if (renameOpen) {
+        event.preventDefault();
+        cancelRename(true);
+        return;
+      }
+      if (creationDraft) {
+        event.preventDefault();
+        cancelCreation();
+        return;
+      }
+    }
     // The paste retry shortcut stays available while the clipboard is fenced.
     if (handleClipboardShortcut(event)) return;
-    if (treeKeysLocked) return;
+    if (rowsLocked) return;
     if (event.key === "Escape") {
       clearSelection();
       return;
@@ -735,7 +810,7 @@
 
   function handleSelectAll(event: KeyboardEvent): void {
     if (
-      treeKeysLocked ||
+      rowsLocked ||
       event.defaultPrevented ||
       event.isComposing ||
       !(event.ctrlKey || event.metaKey) ||
@@ -759,30 +834,42 @@
   onclick={handlePanelClick}
 />
 
-{#snippet groupInput()}
-  {#if groupDraft}
-    <input
-      type="text"
-      aria-label={localization.t("manuscript.groupName")}
-      class="w-full min-w-0 rounded bg-background px-2 py-1 text-sm ring-1 ring-ring ring-inset"
-      readonly={busy}
-      value={groupDraft.title}
-      use:focusGroupInput
-      oninput={(event) => {
-        editGroup(event.currentTarget.value);
-      }}
-      onkeydown={(event) => {
-        if (busy || event.isComposing) return;
-        if (event.key === "Escape") {
-          event.preventDefault();
-          cancelGroup();
-        }
-        if (event.key === "Enter") {
-          event.preventDefault();
-          submitGroup();
-        }
-      }}
-    />
+{#snippet creationInput()}
+  {#if creationDraft}
+    <label class="relative block" data-creation-field bind:this={creationField}>
+      <input
+        type="text"
+        aria-label={localization.t(
+          creationDraft.kind === "group" ? "manuscript.groupName" : "manuscript.textName",
+        )}
+        aria-invalid={creationProblem ? true : undefined}
+        aria-describedby={creationProblem ? creationStatusID : undefined}
+        aria-busy={busy || undefined}
+        class="w-full min-w-0 rounded bg-background px-2 py-1 pr-8 text-sm ring-1 ring-ring ring-inset"
+        readonly={busy}
+        value={creationDraft.title}
+        use:focusCreationInput
+        oninput={(event) => {
+          editCreation(event.currentTarget.value);
+        }}
+        onkeydown={(event) => {
+          if (busy || event.isComposing) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            cancelCreation();
+          }
+          if (event.key === "Enter") {
+            event.preventDefault();
+            submitCreation();
+          }
+        }}
+      />
+      {#if creationProblem}
+        <span class="pointer-events-none absolute inset-y-0 right-2 flex items-center">
+          <StatusMessage category="warning" />
+        </span>
+      {/if}
+    </label>
   {/if}
 {/snippet}
 
@@ -801,6 +888,9 @@
       oninput={(event) => {
         renameTitle = event.currentTarget.value;
       }}
+      onfocus={() => {
+        pointerOutsideRename = false;
+      }}
       onkeydown={handleRenameKeydown}
       onblur={handleRenameBlur}
     />
@@ -813,8 +903,8 @@
 {/snippet}
 
 {#snippet outline(children: ManuscriptBlock[], parent: number[])}
-  {@const draftKey = groupDraft?.address.join(".")}
-  {@const span = groupDraft?.span}
+  {@const draftKey = creationDraft?.address.join(".")}
+  {@const span = creationDraft?.span}
   {@const start =
     span?.address.slice(0, -1).join(".") === parent.join(".") ? span.address.at(-1) : undefined}
   {@const groupedIndices = new Set(start === undefined ? [] : span?.indices)}
@@ -825,7 +915,7 @@
       {#if span && groupedIndices.has(index)}
         {#if index === start}
           <li>
-            {@render groupInput()}
+            {@render creationInput()}
             <ul class="ml-3 border-l border-sidebar-border pl-2">
               {#each span.indices as childIndex (childIndex)}
                 {@const child = children[childIndex]}
@@ -838,13 +928,13 @@
         {/if}
       {:else}
         {#if !span && draftKey === key}
-          <li>{@render groupInput()}</li>
+          <li>{@render creationInput()}</li>
         {/if}
         {@render row(block, address)}
       {/if}
     {/each}
     {#if !span && draftKey === [...parent, children.length].join(".")}
-      <li>{@render groupInput()}</li>
+      <li>{@render creationInput()}</li>
     {/if}
   </ul>
 {/snippet}
@@ -864,7 +954,7 @@
         class:rounded-bl={indentationEdges[key]?.bottom}
         data-selected={isSelected ? "" : undefined}
         data-row-address={key}
-        draggable={!treeKeysLocked}
+        draggable={!rowsLocked}
         data-drop-group={dropPreview?.move.position === "inside" &&
         dropPreview.move.target.join(".") === key
           ? ""
@@ -873,7 +963,7 @@
       >
         <button
           type="button"
-          disabled={rowsLocked}
+          aria-disabled={rowsLocked || undefined}
           aria-label={localization.t("manuscript.toggleGroup", { group: accessibleName(block) })}
           aria-expanded={expanded}
           class="group flex size-7 shrink-0 items-center justify-center rounded"
@@ -888,7 +978,7 @@
         {:else}
           <button
             type="button"
-            disabled={rowsLocked}
+            aria-disabled={rowsLocked || undefined}
             aria-label={isBlankName(block) ? accessibleName(block) : undefined}
             aria-pressed={isSelected}
             class="flex min-w-0 flex-1 items-center gap-1.5 rounded py-1 pr-2 text-left text-sm"
@@ -901,7 +991,7 @@
           </button>
         {/if}
       </div>
-      {#if expanded && (block.children.length > 0 || (!groupDraft?.span && groupDraft?.address.join(".") === `${key}.0`))}
+      {#if expanded && (block.children.length > 0 || (!creationDraft?.span && creationDraft?.address.join(".") === `${key}.0`))}
         <div class="ml-3 border-l border-sidebar-border pl-2">
           {@render outline(block.children, address)}
         </div>
@@ -916,7 +1006,7 @@
         data-open={activePath === block.path ? "" : undefined}
         data-selected={isSelected ? "" : undefined}
         data-row-address={key}
-        draggable={!treeKeysLocked}
+        draggable={!rowsLocked}
         data-highlighted={highlighted === key ? "" : undefined}
       >
         {#if renaming}
@@ -924,7 +1014,7 @@
         {:else}
           <button
             type="button"
-            disabled={rowsLocked}
+            aria-disabled={rowsLocked || undefined}
             aria-current={activePath === block.path ? "true" : undefined}
             aria-label={isBlankName(block) ? accessibleName(block) : undefined}
             aria-pressed={isSelected}
@@ -946,9 +1036,16 @@
           class="shrink-0"
           title={localization.t("project.export", { chapter: accessibleName(block) })}
           aria-label={localization.t("project.export", { chapter: accessibleName(block) })}
-          disabled={rowsLocked}
+          aria-disabled={rowsLocked || undefined}
           checked={exportChanges.get(block.path) ?? block.export}
+          onclick={(event) => {
+            if (rowsLocked || activationBlocked()) event.preventDefault();
+          }}
           onchange={(event) => {
+            if (rowsLocked || activationBlocked()) {
+              event.currentTarget.checked = exportChanges.get(block.path) ?? block.export;
+              return;
+            }
             setExport(block.path, block.export, event.currentTarget.checked);
           }}
         />
@@ -987,6 +1084,11 @@
   {#if renameOpen}
     <div id={renameStatusID} role="status" aria-atomic="true" class="sr-only">
       {renameMessage}
+    </div>
+  {/if}
+  {#if creationDraft}
+    <div id={creationStatusID} role="status" aria-atomic="true" class="sr-only">
+      {creationMessage}
     </div>
   {/if}
   {#if treeWarning}

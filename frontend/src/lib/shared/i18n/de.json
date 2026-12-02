@@ -34,6 +34,7 @@
   "manuscript.pasteHistoryFull": "Der Verlauf der Einfügeanforderungen ist voll. Schließe das Projekt und öffne es erneut, bevor du erneut einfügst.",
   "manuscript.pasteUnsettled": "Das Ergebnis des Einfügens konnte nicht bestätigt werden. Wiederhole dasselbe Einfügen oder schließe das Projekt und öffne es erneut, um das Ergebnis zu prüfen.",
   "manuscript.groupName": "Gruppenname",
+  "manuscript.textName": "Textname",
   "manuscript.renameBlock": "{{name}} umbenennen",
   "manuscript.renameControl": "Blocknamen dürfen keine Steuerzeichen enthalten.",
   "manuscript.renameTooLong": "Blocknamen dürfen höchstens 255 Zeichen lang sein.",

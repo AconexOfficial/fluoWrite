@@ -44,7 +44,6 @@
   } from "../bindings/fluowrite/backend/services/projectservice";
   import type { ProjectNameSnapshot } from "../bindings/fluowrite/backend/services/models";
   import type {
-    BlockCreation,
     LibraryEntry,
     Manifest,
   } from "../bindings/fluowrite/backend/internal/project/models";
@@ -66,11 +65,13 @@
     groupSpan,
     insertionAnchorFor,
     nextBlockAddress,
-    type GroupDraft,
+    type CreationDraft,
     type GroupSpan,
     type ManuscriptBlock,
     type ProjectManifest,
   } from "$lib/project/manuscript";
+  import { creationRequest } from "$lib/project/creation";
+  import { createNamingInteraction } from "$lib/project/naming.svelte";
   import {
     remapBatchMovedAddress,
     remapDeletedAddress,
@@ -89,7 +90,7 @@
   import { chapterDraft, editDraft, type ChapterDraft } from "$lib/project/draft";
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
   import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
-  import { deferredRenameCloseDecision } from "$lib/project/rename";
+  import { deferredRenameCloseDecision, normalizeBlockName } from "$lib/project/rename";
   import { createProjectTreeWidth } from "$lib/project/project-tree-width.svelte";
   import {
     ProjectCloseUnconfirmedError,
@@ -117,7 +118,8 @@
   const insertionAnchor = $derived(insertionAnchorFor(selectedBlocks));
   const multipleSelected = $derived(selectedBlocks.length > 1);
   const grouping = $derived(groupSpan(selectedBlocks));
-  let groupDraft = $state<GroupDraft>();
+  let creationDraft = $state<CreationDraft>();
+  let creationBusy = $state(false);
   let deletePrompt = $state<{
     count: number;
     includesOpenText: boolean;
@@ -137,8 +139,10 @@
     ) => void;
   }>();
   let renameBusy = $state(false);
+  let renameOpen = $state(false);
   let closeAfterRename = $state(false);
   let renameFailure = $state<string>();
+  const namingInteraction = createNamingInteraction();
   const exportChanges = new SvelteMap<string, boolean>();
   const exportTargets = $derived.by(() => {
     const targets = new SvelteMap<string, boolean>();
@@ -172,6 +176,32 @@
   );
   const clipboardUnsettled = $derived(pendingPaste !== undefined || pasteFence === "uncertain");
   const workspaceLocked = $derived(projectBusy || closeUncertain || clipboardUnsettled);
+  // Naming owns recoverable text and may be mid-write; workspace transitions
+  // wait until the draft is saved or explicitly canceled.
+  const namingUnresolved = $derived(creationDraft !== undefined || creationBusy || renameOpen);
+  const namingBusy = $derived(creationBusy || renameBusy);
+  // Keep outside pointer targets event-receiving while a naming write is in
+  // flight, but still disable them for unrelated project work.
+  const outsideInteractionDisabled = $derived(
+    closeUncertain || clipboardUnsettled || (projectBusy && !namingBusy),
+  );
+  // Pointerdown targets are blocked while naming is unresolved or its press is
+  // live; click actions are blocked only for unresolved naming or the pointer
+  // click currently dispatching from that press. Keyboard activation is gated
+  // independently by unresolved naming.
+  const namingActivationBlocked = $derived(namingInteraction.activationBlocked(namingUnresolved));
+
+  function blockPointerInteraction(): boolean {
+    return namingInteraction.pointerBlocked(namingUnresolved);
+  }
+
+  function blockActivationInteraction(): boolean {
+    return namingInteraction.activationBlocked(namingUnresolved);
+  }
+
+  function blockKeyboardInteraction(): boolean {
+    return namingUnresolved;
+  }
   // A modal takes focus without moving the pointer off a menu trigger.
   const modalOpen = $derived(
     projectDialog !== undefined ||
@@ -205,7 +235,7 @@
   }
 
   async function openText(path: string): Promise<void> {
-    if (path === chapter?.path) return;
+    if (path === chapter?.path || blockActivationInteraction()) return;
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
       await loadChapter(path);
@@ -213,64 +243,89 @@
     });
   }
 
-  function startGroup(): void {
-    if (!project || workspaceLocked || groupDraft) return;
-    groupDraft = {
+  function startInsertion(kind: "group" | "text"): void {
+    if (!project || workspaceLocked || blockActivationInteraction()) return;
+    const anchor = insertionAnchor ? $state.snapshot(insertionAnchor) : undefined;
+    creationDraft = {
+      kind,
       address: nextBlockAddress(project.manuscript, insertionAnchor, multipleSelected),
       title: "",
+      ...(anchor ? { anchor } : {}),
+      ...(multipleSelected ? { after: true } : {}),
     };
-    tree?.expandParent(groupDraft.address);
+    tree?.expandParent(creationDraft.address);
+  }
+
+  function startGroup(): void {
+    startInsertion("group");
+  }
+
+  function startText(): void {
+    startInsertion("text");
   }
 
   function startGrouping(): void {
-    if (!project || workspaceLocked || groupDraft || !grouping) return;
-    groupDraft = { address: grouping.address, title: "", span: grouping };
+    if (!project || workspaceLocked || blockActivationInteraction() || !grouping) return;
+    creationDraft = {
+      kind: "group",
+      address: grouping.address,
+      title: "",
+      span: grouping,
+      addresses: $state.snapshot(selectedBlocks),
+    };
     tree?.expandParent(grouping.address);
   }
 
-  async function submitGroup(): Promise<void> {
-    if (!project || workspaceLocked) return;
-    const span = groupDraft?.span;
-    if (!span) {
-      await addBlock("group");
-      return;
-    }
-    const title = groupDraft?.title.trim() ?? "";
-    const addresses = $state.snapshot(selectedBlocks);
-    await runProjectOperation(async () => {
-      const grouped = await GroupManuscriptBlocks({ title, addresses });
-      if (!grouped.address?.length) throw new Error("Missing manuscript Group address");
-      project = deserializeManifest(grouped.manifest);
-      tree?.revealGrouping({ address: grouped.address, indices: span.indices });
-      selectedBlocks = [grouped.address];
-      groupDraft = undefined;
-    });
+  function editCreation(title: string): void {
+    if (creationDraft) creationDraft.title = title;
   }
 
-  async function addBlock(type: "group" | "markdown"): Promise<void> {
-    const title = type === "group" ? groupDraft?.title.trim() : undefined;
-    if (!project || workspaceLocked || projectDialog || (type === "group" && !groupDraft)) return;
-    const request: BlockCreation = {
-      type,
-      ...(title ? { title } : {}),
-      ...(insertionAnchor ? { anchor: $state.snapshot(insertionAnchor) } : {}),
-      ...(multipleSelected ? { after: true } : {}),
-    };
-    await runProjectOperation(async () => {
-      if (type === "markdown" && !(await allowTransition())) return;
-      const added = await AddManuscriptBlock(request);
-      if (!added.address?.length) throw new Error("Missing new manuscript block address");
-      project = deserializeManifest(added.manifest);
-      tree?.revealInsertion(added.address);
-      selectedBlocks = [added.address];
-      groupDraft = undefined;
-      const block = blockAt(project.manuscript, added.address);
-      if (block?.type === "markdown") {
-        chapter = chapterDraft(block.path, "");
-        editorKey++;
-        resetPendingChanges();
-      }
-    });
+  function cancelCreation(): void {
+    if (creationBusy || projectBusy) return;
+    creationDraft = undefined;
+  }
+
+  async function submitCreation(): Promise<void> {
+    if (!project || workspaceLocked || creationBusy || !creationDraft) return;
+    const draft = creationDraft;
+    if (normalizeBlockName(draft.title).problem) return;
+    const submission = creationRequest(draft);
+
+    creationBusy = true;
+    try {
+      await runProjectOperation(async () => {
+        if (submission.kind === "add" && submission.request.type === "markdown") {
+          if (!(await allowTransition())) return;
+        }
+        const added =
+          submission.kind === "group"
+            ? await GroupManuscriptBlocks(submission.request)
+            : await AddManuscriptBlock(submission.request);
+        if (!added.address?.length) {
+          throw new Error(
+            submission.kind === "group"
+              ? "Missing manuscript Group address"
+              : "Missing new manuscript block address",
+          );
+        }
+        project = deserializeManifest(added.manifest);
+        if (submission.kind === "group") {
+          tree?.revealGrouping({ address: added.address, indices: draft.span?.indices ?? [] });
+        } else {
+          tree?.revealInsertion(added.address);
+        }
+        selectedBlocks = [added.address];
+        creationDraft = undefined;
+        const block = blockAt(project.manuscript, added.address);
+        if (block?.type === "markdown") {
+          chapter = chapterDraft(block.path, "");
+          editorKey++;
+          resetPendingChanges();
+        }
+      });
+    } finally {
+      creationBusy = false;
+    }
   }
 
   async function renameBlock(id: string, title: string): Promise<boolean> {
@@ -286,7 +341,7 @@
     reveal: boolean,
     sources: number[][],
   ): Promise<void> {
-    if (!project || workspaceLocked || groupDraft) return;
+    if (!project || workspaceLocked || blockActivationInteraction()) return;
     await runProjectOperation(async () => {
       const moved = await MoveManuscriptBlocks({ sources, target, position });
       const destinations = moved.addresses?.filter(
@@ -309,7 +364,7 @@
       projectBusy ||
       closeUncertain ||
       projectDialog ||
-      groupDraft ||
+      blockActivationInteraction() ||
       selectedBlocks.length === 0
     )
       return;
@@ -346,7 +401,7 @@
       projectBusy ||
       closeUncertain ||
       projectDialog ||
-      groupDraft ||
+      blockActivationInteraction() ||
       selectedBlocks.length === 0
     )
       return;
@@ -423,7 +478,13 @@
   }
 
   async function deleteSelection(): Promise<void> {
-    if (!project || workspaceLocked || projectDialog || groupDraft || selectedBlocks.length === 0)
+    if (
+      !project ||
+      workspaceLocked ||
+      projectDialog ||
+      blockActivationInteraction() ||
+      selectedBlocks.length === 0
+    )
       return;
     await runProjectOperation(async () => {
       const addresses = $state.snapshot(selectedBlocks);
@@ -471,7 +532,10 @@
    */
   function resetWorkspace(folder?: string): void {
     tree?.cancelRename(false);
+    namingInteraction.pointerCancel();
+    renameOpen = false;
     renameBusy = false;
+    creationBusy = false;
     closeAfterRename = false;
     renameFailure = undefined;
     closeUncertain = false;
@@ -480,7 +544,7 @@
     selectedBlocks = [];
     pendingPaste = undefined;
     pasteFence = undefined;
-    groupDraft = undefined;
+    creationDraft = undefined;
     resetPendingChanges();
     activeFolder = folder;
     projectTreeWidth.setActiveFolder(folder);
@@ -495,7 +559,14 @@
   }
 
   async function closeProject(): Promise<void> {
-    if (!project || projectBusy || renameBusy || renameFailure !== undefined) return;
+    if (
+      !project ||
+      projectBusy ||
+      renameBusy ||
+      renameFailure !== undefined ||
+      blockActivationInteraction()
+    )
+      return;
     tree?.cancelRename(false);
     await runProjectOperation(
       async () => {
@@ -531,8 +602,8 @@
     folder: (opened: Manifest) => string,
     options: { ignoreOpenFailure?: boolean } = {},
   ): Promise<void> {
-    if (closeUncertain || renameBusy || renameFailure !== undefined) return;
-    tree?.cancelRename(false);
+    if (closeUncertain || renameBusy || renameFailure !== undefined || blockActivationInteraction())
+      return;
     await runProjectOperation(async () => {
       if (!(await allowTransition())) return;
       await openAndActivateProject({
@@ -544,8 +615,8 @@
   }
 
   function showNewProject(): void {
-    if (closeUncertain || renameBusy || renameFailure !== undefined) return;
-    tree?.cancelRename(false);
+    if (closeUncertain || renameBusy || renameFailure !== undefined || blockActivationInteraction())
+      return;
     projectDialog = "new";
     nameSnapshot = undefined;
     lateConflicts = [];
@@ -575,8 +646,8 @@
   }
 
   function showOpenProject(): void {
-    if (closeUncertain || renameBusy || renameFailure !== undefined) return;
-    tree?.cancelRename(false);
+    if (closeUncertain || renameBusy || renameFailure !== undefined || blockActivationInteraction())
+      return;
     projectDialog = "open";
     availableProjects = undefined;
     void runProjectOperation(async () => {
@@ -607,13 +678,13 @@
   }
 
   function setExport(path: string, original: boolean, include: boolean): void {
-    if (workspaceLocked) return;
+    if (workspaceLocked || blockActivationInteraction()) return;
     if (include === original) exportChanges.delete(path);
     else exportChanges.set(path, include);
   }
 
   function toggleBulkExport(): void {
-    if (workspaceLocked) return;
+    if (workspaceLocked || blockActivationInteraction()) return;
     const include = !allIncluded;
     for (const [path, original] of exportTargets) setExport(path, original, include);
   }
@@ -668,20 +739,21 @@
   function handleRenameSettled(saved: boolean): void {
     if (!closeAfterRename) return;
     closeAfterRename = false;
-    tree?.cancelRename(false);
-    if (deferredRenameCloseDecision(saved) === "acknowledge") {
+    if (deferredRenameCloseDecision(saved) === "keepDraft") {
+      // The close was already deferred by this rename; abort it and leave the
+      // failed draft in place for an explicit retry or cancel.
       renameFailure = projectError;
       return;
     }
+    tree?.cancelRename(false);
     continueClose();
   }
 
   function acknowledgeRenameFailure(): void {
     if (renameFailure === undefined) return;
     renameFailure = undefined;
-    // Resume the normal quit path so clean projects close and dirty chapters
-    // still reach the existing unsaved-changes prompt.
-    continueClose();
+    // The deferred close was aborted with the failed rename. Keep the draft and
+    // wait for the writer to retry, cancel, or close again deliberately.
   }
 
   function requestClose(): void {
@@ -691,11 +763,12 @@
       closeAfterRename = true;
       return;
     }
+    if (namingUnresolved) return;
     continueClose();
   }
 
   function continueClose(): void {
-    if (renameFailure !== undefined) return;
+    if (renameFailure !== undefined || creationDraft !== undefined) return;
     tree?.cancelRename(false);
     if (projectBusy) return;
     if (projectDialog) {
@@ -732,6 +805,20 @@
 
   function handleContextMenu(event: MouseEvent): void {
     suppressDefaultContextMenu(event, windowBridge.isDebug());
+  }
+
+  function noteNamingPointerSequence(outsideNaming: boolean): void {
+    namingInteraction.pointerSequence(outsideNaming);
+  }
+
+  function finishNamingClick(event: MouseEvent): void {
+    // Only a trusted pointer-generated click consumes the live pointer sequence.
+    // Keyboard clicks have detail 0 and remain independently gated by naming state.
+    namingInteraction.beginClick(event.isTrusted, event.detail);
+  }
+
+  function recoverNamingPointerCancel(): void {
+    namingInteraction.pointerCancel();
   }
 
   function handleFullscreenShortcut(event: KeyboardEvent): void {
@@ -819,7 +906,12 @@
   });
 </script>
 
-<svelte:window onkeydown={handleSaveShortcut} oncontextmenu={handleContextMenu} />
+<svelte:window
+  onkeydown={handleSaveShortcut}
+  onclickcapture={finishNamingClick}
+  onpointercancel={recoverNamingPointerCancel}
+  oncontextmenu={handleContextMenu}
+/>
 <AppNotice bind:this={appNotice} />
 
 <MainFrame
@@ -827,6 +919,7 @@
   {railItems}
   bridge={windowBridge}
   fullscreen={fullscreen.active}
+  railSelectionBlocked={blockActivationInteraction}
   leftSidebarWidth={project && layout.activeRailId === "manuscript"
     ? projectTreeWidth.width
     : undefined}
@@ -858,17 +951,29 @@
     </button>
     <ProjectMenu
       busy={projectBusy}
+      pointerBlocked={blockPointerInteraction}
+      activationBlocked={blockActivationInteraction}
+      keyboardBlocked={blockKeyboardInteraction}
       {modalOpen}
       openProject={showOpenProject}
       newProject={showNewProject}
       saveProject={() => void runProjectOperation(persistProject)}
       closeProject={() => void closeProject()}
-      canChangeProject={!closeUncertain}
+      canChangeProject={!closeUncertain && !namingActivationBlocked}
       canSave={project !== null && !closeUncertain && !clipboardUnsettled}
-      canClose={project !== null && !renameBusy && renameFailure === undefined}
+      canClose={project !== null &&
+        !renameBusy &&
+        renameFailure === undefined &&
+        !namingActivationBlocked}
       shortcut={windowBridge.isMac() ? "⌘S" : "Ctrl+S"}
     />
-    <SettingsMenu {theme} {modalOpen} />
+    <SettingsMenu
+      {theme}
+      {modalOpen}
+      pointerBlocked={blockPointerInteraction}
+      activationBlocked={blockActivationInteraction}
+      keyboardBlocked={blockKeyboardInteraction}
+    />
   {/snippet}
 
   {#snippet titleBarCenter()}
@@ -905,11 +1010,14 @@
     </span>
     {#if layout.activeRailId === "manuscript" && project}
       <ManuscriptAddMenu
-        disabled={workspaceLocked || groupDraft !== undefined}
+        disabled={outsideInteractionDisabled}
+        pointerBlocked={blockPointerInteraction}
+        activationBlocked={blockActivationInteraction}
+        keyboardBlocked={blockKeyboardInteraction}
         primaryGroups={(grouping?.indices.length ?? 0) > 1}
         hasSelection={selectedBlocks.length > 0}
         canGroup={grouping !== undefined}
-        addText={() => void addBlock("markdown")}
+        addText={startText}
         {startGroup}
         {startGrouping}
       />
@@ -919,7 +1027,7 @@
           class="ml-1 flex size-6 shrink-0 items-center justify-center rounded-md border border-sidebar-border hover:bg-sidebar-accent disabled:opacity-50"
           title={localization.t("manuscript.deleteSelection")}
           aria-label={localization.t("manuscript.deleteSelection")}
-          disabled={workspaceLocked || groupDraft !== undefined}
+          disabled={outsideInteractionDisabled}
           onclick={() => void deleteSelection()}
         >
           <MinusIcon class="size-4" />
@@ -930,9 +1038,12 @@
         class="mx-2 shrink-0"
         title={localization.t("manuscript.bulkExport")}
         aria-label={localization.t("manuscript.bulkExport")}
-        disabled={workspaceLocked || groupDraft !== undefined || exportTargets.size === 0}
+        disabled={outsideInteractionDisabled || exportTargets.size === 0}
         checked={allIncluded}
         indeterminate={includedCount > 0 && !allIncluded}
+        onclick={(event) => {
+          if (blockActivationInteraction()) event.preventDefault();
+        }}
         onchange={toggleBulkExport}
       />
     {/if}
@@ -946,19 +1057,19 @@
           blocks={project.manuscript}
           selected={selectedBlocks}
           activePath={chapter?.path}
-          busy={workspaceLocked}
+          busy={workspaceLocked || creationBusy}
           clipboardRetry={clipboardUnsettled &&
             !projectBusy &&
             !closeUncertain &&
             projectDialog === undefined}
-          {groupDraft}
-          editGroup={(title: string) => {
-            if (groupDraft) groupDraft.title = title;
-          }}
-          submitGroup={() => void submitGroup()}
-          cancelGroup={() => {
-            groupDraft = undefined;
-          }}
+          activationBlocked={blockActivationInteraction}
+          pointerBlocked={blockPointerInteraction}
+          modalPointerBlocked={modalOpen}
+          onNamingPointerSequence={noteNamingPointerSequence}
+          {creationDraft}
+          {editCreation}
+          submitCreation={() => void submitCreation()}
+          {cancelCreation}
           openText={(path: string) => void openText(path)}
           moveBlock={(move: ManuscriptMove, reveal: boolean, sources: number[][]) =>
             void moveBlock(move, reveal, sources)}
@@ -967,7 +1078,7 @@
           }}
           deleteSelection={() => void deleteSelection()}
           selectMany={(addresses: number[][]) => {
-            if (clipboardUnsettled) return;
+            if (clipboardUnsettled || blockActivationInteraction()) return;
             selectedBlocks = addresses;
           }}
           {copySelection}
@@ -976,6 +1087,7 @@
           {setExport}
           {renameBlock}
           onRenameSettled={handleRenameSettled}
+          bind:renameOpen
           bind:renameBusy
         />
       {/key}

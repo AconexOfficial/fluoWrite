@@ -8,9 +8,11 @@ import (
 )
 
 // BlockGrouping requests a named wrapper around the selected manuscript addresses.
+// To set DisplayName, leave the legacy Title empty. DisplayName may be blank.
 type BlockGrouping struct {
-	Title     string  `json:"title"`
-	Addresses [][]int `json:"addresses"`
+	Title       string  `json:"title"`
+	DisplayName *string `json:"displayName,omitempty"`
+	Addresses   [][]int `json:"addresses"`
 }
 
 // GroupBlocks wraps selected siblings at the first selected position, counting subtrees only once.
@@ -18,13 +20,17 @@ func (project *Project) GroupBlocks(ctx context.Context, request BlockGrouping, 
 	project.mutex.Lock()
 	defer project.mutex.Unlock()
 
+	name, err := resolveCreationName(request.DisplayName, request.Title)
+	if err != nil {
+		return BlockAddition{}, err
+	}
 	next := project.manifest
 	next.Manuscript = cloneBlocks(next.Manuscript)
 	span, err := groupingSpan(&next.Manuscript, request.Addresses)
 	if err != nil {
 		return BlockAddition{}, err
 	}
-	group, err := project.createBlock(ctx, BlockCreation{Type: GroupBlock, Title: request.Title})
+	group, err := project.createBlock(ctx, GroupBlock, name)
 	if err != nil {
 		return BlockAddition{}, err
 	}

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ManuscriptBlock } from "./manuscript";
 import {
   deferredRenameCloseDecision,
-  failedRenameDisposition,
   normalizeBlockName,
+  renameBlurAction,
   renamePointerAction,
   renameTargets,
 } from "./rename";
@@ -93,23 +93,97 @@ describe("rename targets", () => {
 
 describe("outside pointer policy", () => {
   it("ignores presses inside the field", () => {
-    expect(renamePointerAction(true, false)).toBe("ignore");
-    expect(renamePointerAction(true, true)).toBe("ignore");
+    expect(renamePointerAction(true, false, false)).toBe("ignore");
+    expect(renamePointerAction(true, true, false)).toBe("ignore");
+    expect(renamePointerAction(true, false, true)).toBe("ignore");
   });
 
-  it("cancels outside presses unless a save is already in flight", () => {
-    expect(renamePointerAction(false, false)).toBe("cancel");
-    expect(renamePointerAction(false, true)).toBe("finishAfterSubmit");
+  it("submits a valid outside press when no save is in flight", () => {
+    expect(renamePointerAction(false, false, false)).toBe("submit");
+  });
+
+  it("leaves an invalid idle field open", () => {
+    expect(renamePointerAction(false, false, true)).toBe("ignore");
+  });
+
+  it("waits for an in-flight save and finishes only when it succeeds", () => {
+    expect(renamePointerAction(false, true, false)).toBe("finishAfterSubmit");
   });
 });
 
-describe("failed rename disposition", () => {
-  it("ends the sequence without retry when an outside press interrupted the save", () => {
-    expect(failedRenameDisposition(true)).toBe("finishWithoutFocus");
+describe("rename blur policy", () => {
+  it("cancels ordinary focus loss", () => {
+    expect(renameBlurAction(false, false, false, false, false, false, false)).toBe("cancel");
   });
 
-  it("keeps the field open when the failure was not interrupted outside the field", () => {
-    expect(failedRenameDisposition(false)).toBe("retry");
+  it.each([
+    {
+      pointerInside: true,
+      pointerOutside: false,
+      submitting: false,
+      invalid: false,
+      failed: false,
+      modal: false,
+    },
+    {
+      pointerInside: false,
+      pointerOutside: true,
+      submitting: false,
+      invalid: false,
+      failed: false,
+      modal: false,
+    },
+    {
+      pointerInside: false,
+      pointerOutside: false,
+      submitting: true,
+      invalid: false,
+      failed: false,
+      modal: false,
+    },
+    {
+      pointerInside: false,
+      pointerOutside: false,
+      submitting: false,
+      invalid: true,
+      failed: false,
+      modal: false,
+    },
+    {
+      pointerInside: false,
+      pointerOutside: false,
+      submitting: false,
+      invalid: false,
+      failed: true,
+      modal: false,
+    },
+    {
+      pointerInside: false,
+      pointerOutside: false,
+      submitting: false,
+      invalid: false,
+      failed: false,
+      modal: true,
+    },
+  ])(
+    "keeps the draft open for $pointerInside/$pointerOutside/$submitting/$invalid/$failed/$modal",
+    (state) => {
+      expect(
+        renameBlurAction(
+          state.pointerInside,
+          state.pointerOutside,
+          state.submitting,
+          false,
+          state.invalid,
+          state.failed,
+          state.modal,
+        ),
+      ).toBe("ignore");
+    },
+  );
+
+  it("ignores a blur while switching rename targets", () => {
+    expect(renameBlurAction(false, false, false, true, false, false, false)).toBe("ignore");
   });
 });
 
@@ -118,7 +192,7 @@ describe("deferred close decision", () => {
     expect(deferredRenameCloseDecision(true)).toBe("continue");
   });
 
-  it("requires acknowledgement after a failed rename", () => {
-    expect(deferredRenameCloseDecision(false)).toBe("acknowledge");
+  it("keeps the draft and aborts the deferred close after a failed rename", () => {
+    expect(deferredRenameCloseDecision(false)).toBe("keepDraft");
   });
 });

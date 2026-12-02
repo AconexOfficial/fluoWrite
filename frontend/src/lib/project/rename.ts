@@ -17,13 +17,13 @@ export interface NormalizedBlockName {
 }
 
 /** What an outside pointer press should do to the active rename field. */
-export type RenamePointerAction = "ignore" | "cancel" | "finishAfterSubmit";
+export type RenamePointerAction = "ignore" | "submit" | "finishAfterSubmit";
 
-/** How a failed save treats the current input after an outside press. */
-export type RenameFailureDisposition = "retry" | "finishWithoutFocus";
+/** Whether a rename field blur should cancel the draft. */
+export type RenameBlurAction = "ignore" | "cancel";
 
-/** How a deferred close continues after the in-flight rename settles. */
-export type DeferredRenameCloseDecision = "continue" | "acknowledge";
+/** How a deferred close reacts when the in-flight rename settles. */
+export type DeferredRenameCloseDecision = "continue" | "keepDraft";
 
 const controlCharacters = /[\p{Cc}]/u;
 const maxBlockNameCodePoints = 255;
@@ -72,29 +72,53 @@ export function renameTargets(
   return targets;
 }
 
-/** Decides whether an outside pointer press cancels, waits, or leaves the field alone. */
+/**
+ * Decides whether an outside pointer press submits, waits, or leaves the field alone.
+ */
 export function renamePointerAction(
   insideField: boolean,
   submitting: boolean,
+  invalid: boolean,
 ): RenamePointerAction {
   if (insideField) return "ignore";
-  return submitting ? "finishAfterSubmit" : "cancel";
+  if (submitting) return "finishAfterSubmit";
+  return invalid ? "ignore" : "submit";
 }
 
 /**
- * A failed save keeps the field open for retry unless an outside press already
- * ended the interaction, in which case the sequence closes without moving focus.
+ * A blur caused by an outside pointer press, an in-flight save, a field switch,
+ * an invalid or failed draft, or a modal taking focus must not cancel
+ * recoverable text.
  */
-export function failedRenameDisposition(outsideRequested: boolean): RenameFailureDisposition {
-  return outsideRequested ? "finishWithoutFocus" : "retry";
+export function renameBlurAction(
+  pointerInside: boolean,
+  pointerOutside: boolean,
+  submitting: boolean,
+  switching: boolean,
+  invalid: boolean,
+  failed: boolean,
+  modalOpen: boolean,
+): RenameBlurAction {
+  if (
+    pointerInside ||
+    pointerOutside ||
+    submitting ||
+    switching ||
+    invalid ||
+    failed ||
+    modalOpen
+  ) {
+    return "ignore";
+  }
+  return "cancel";
 }
 
 /**
- * A successfully saved rename may resume a deferred close immediately. A failed
- * rename must wait for explicit acknowledgement before the quit flow resumes.
+ * A successful deferred close may continue. A failed rename must keep its draft
+ * and abort the deferred close so the writer can retry or cancel explicitly.
  */
 export function deferredRenameCloseDecision(saved: boolean): DeferredRenameCloseDecision {
-  return saved ? "continue" : "acknowledge";
+  return saved ? "continue" : "keepDraft";
 }
 
 function compareAddresses(left: readonly number[], right: readonly number[]): number {

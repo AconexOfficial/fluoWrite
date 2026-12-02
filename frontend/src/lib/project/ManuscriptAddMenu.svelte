@@ -5,9 +5,17 @@
   import { DropdownMenu } from "bits-ui";
   import StatusMessage from "$lib/components/StatusMessage.svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
+  import {
+    guardMenuTriggerClick,
+    guardMenuTriggerKey,
+    guardMenuTriggerPointer,
+  } from "$lib/frame/menu-trigger-guard";
 
   let {
     disabled,
+    pointerBlocked,
+    activationBlocked,
+    keyboardBlocked,
     primaryGroups,
     hasSelection,
     canGroup,
@@ -16,6 +24,9 @@
     startGrouping,
   }: {
     disabled: boolean;
+    pointerBlocked: () => boolean;
+    activationBlocked: () => boolean;
+    keyboardBlocked: () => boolean;
     primaryGroups: boolean;
     hasSelection: boolean;
     canGroup: boolean;
@@ -24,12 +35,17 @@
     startGrouping: () => void;
   } = $props();
 
-  let openingGroup = false;
+  let openingCreation = false;
   const groupHintId = $props.id();
   const menuItem = "cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent";
   const textLabel = $derived(localization.t("manuscript.newText"));
   const groupLabel = $derived(localization.t("manuscript.groupSelection"));
   const groupHint = $derived(localization.t("manuscript.invalidGroupSelection"));
+
+  function selectText(): void {
+    openingCreation = true;
+    addText();
+  }
 </script>
 
 <div class="ml-auto flex items-center rounded-md border border-sidebar-border">
@@ -48,25 +64,38 @@
     {/if}
   </button>
   <DropdownMenu.Root>
-    <DropdownMenu.Trigger
-      aria-label={localization.t("manuscript.add")}
-      {disabled}
-      class="flex h-6 w-5 items-center justify-center rounded-r-md border-l border-sidebar-border hover:bg-sidebar-accent disabled:opacity-50"
+    <span
+      class="contents"
+      onpointerdowncapture={(event) => {
+        guardMenuTriggerPointer(event, pointerBlocked());
+      }}
+      onkeydowncapture={(event) => {
+        guardMenuTriggerKey(event, keyboardBlocked());
+      }}
+      onclickcapture={(event) => {
+        guardMenuTriggerClick(event, activationBlocked());
+      }}
     >
-      <ChevronDownIcon class="size-3" />
-    </DropdownMenu.Trigger>
+      <DropdownMenu.Trigger
+        aria-label={localization.t("manuscript.add")}
+        {disabled}
+        class="flex h-6 w-5 items-center justify-center rounded-r-md border-l border-sidebar-border hover:bg-sidebar-accent disabled:opacity-50"
+      >
+        <ChevronDownIcon class="size-3" />
+      </DropdownMenu.Trigger>
+    </span>
     <DropdownMenu.Portal>
       <DropdownMenu.Content
         align="end"
         sideOffset={5}
         class="z-50 min-w-32 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
         onCloseAutoFocus={(event) => {
-          if (!openingGroup) return;
+          if (!openingCreation) return;
           event.preventDefault();
-          openingGroup = false;
+          openingCreation = false;
         }}
       >
-        <DropdownMenu.Item class={[menuItem, !primaryGroups && "font-bold"]} onSelect={addText}>
+        <DropdownMenu.Item class={[menuItem, !primaryGroups && "font-bold"]} onSelect={selectText}>
           {textLabel}
         </DropdownMenu.Item>
         {#if hasSelection}
@@ -76,7 +105,7 @@
                 event.preventDefault();
                 return;
               }
-              openingGroup = true;
+              openingCreation = true;
               startGrouping();
             }}
           >
@@ -113,7 +142,7 @@
         <DropdownMenu.Item
           class={menuItem}
           onSelect={() => {
-            openingGroup = true;
+            openingCreation = true;
             startGroup();
           }}
         >
