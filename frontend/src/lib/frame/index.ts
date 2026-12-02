@@ -18,7 +18,20 @@ export {
   type ThemeController,
   type ThemeControllerOptions,
 } from "./theme.svelte";
-export { createWailsWindowBridge, subscribeWindowMaximised } from "./window-bridge";
+export {
+  createFullscreenController,
+  handleFullscreenKeydown,
+  isFullscreenShortcut,
+  type FullscreenController,
+  type FullscreenKeyEvent,
+  type FullscreenKeyOptions,
+  type FullscreenSubscriber,
+} from "./fullscreen.svelte";
+export {
+  createWailsWindowBridge,
+  subscribeWindowFullscreen,
+  subscribeWindowMaximised,
+} from "./window-bridge";
 export {
   FRAME_BREAKPOINTS,
   FRAME_DEFAULTS,

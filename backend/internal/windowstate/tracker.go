@@ -5,7 +5,8 @@ import "sync"
 // Snapshot is one coherent observation of the window in physical desktop
 // pixels. NormalBounds is the native restored rectangle when HasNormalBounds is
 // true; it is used while the window is maximized. Dragging reports that the
-// native window is inside a move/size loop, so the geometry is intermediate.
+// native window is inside a move/size loop, and Fullscreen reports that the
+// platform owns the geometry, so those bounds are not a usable placement.
 type Snapshot struct {
 	Bounds          Rect
 	NormalBounds    Rect
@@ -13,12 +14,13 @@ type Snapshot struct {
 	Maximized       bool
 	Minimized       bool
 	Dragging        bool
+	Fullscreen      bool
 }
 
 // Tracker turns live window snapshots into the placement that should be
-// persisted. It retains normal bounds while maximized, prefers native normal
-// bounds when available, and ignores minimized geometry. Duplicate suppression
-// belongs to the writer.
+// persisted. It retains normal bounds through maximized and fullscreen states,
+// prefers native normal bounds when available, and ignores minimized geometry.
+// Duplicate suppression belongs to the writer.
 type Tracker struct {
 	snapshot func() Snapshot
 	save     func(Placement)
@@ -62,7 +64,9 @@ func (tracker *Tracker) Observe() {
 		return
 	}
 	snapshot := tracker.snapshot()
-	if snapshot.Dragging || snapshot.Minimized {
+	// Fullscreen bounds are monitor-sized, not a restored placement, so keeping
+	// the previously accepted normal/maximized state is the only safe write.
+	if snapshot.Dragging || snapshot.Minimized || snapshot.Fullscreen {
 		return
 	}
 	if snapshot.Maximized {

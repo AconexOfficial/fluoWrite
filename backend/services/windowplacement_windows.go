@@ -146,6 +146,11 @@ func registerPlacementEvents(window *application.WebviewWindow, observe *settleO
 	window.RegisterHook(events.Windows.WindowRestore, func(*application.WindowEvent) { observe.request() })
 	window.RegisterHook(events.Windows.WindowMaximise, func(*application.WindowEvent) { observe.now() })
 	window.RegisterHook(events.Windows.WindowUnMaximise, func(*application.WindowEvent) { observe.now() })
+	// Wails clears its fullscreen flag only after restoring the previous
+	// placement, so the restore-time resize event can be observed while the
+	// flag is still set. Resample on the native exit event to capture the
+	// restored normal or maximized state once the transition is complete.
+	window.RegisterHook(events.Windows.WindowUnFullscreen, func(*application.WindowEvent) { observe.now() })
 }
 
 // captureWindowSnapshot reads bounds, show state, drag state, and the native
@@ -180,6 +185,12 @@ func sampleWindow(window *application.WebviewWindow) windowstate.Snapshot {
 	snapshot := windowstate.Snapshot{
 		Bounds:   bounds,
 		Dragging: nativeMoveSize(),
+		// sampleWindow already runs on the UI thread, where Wails' IsFullscreen
+		// dispatch executes inline instead of posting, so reading it here is
+		// safe. Wails sets the flag before entering fullscreen and clears it
+		// only after restoring the previous placement on exit, so this coherent
+		// bounds+flag pair never records fullscreen geometry as a placement.
+		Fullscreen: window.IsFullscreen(),
 	}
 	placement, ok := readWindowPlacement(hwnd)
 	if !ok {
