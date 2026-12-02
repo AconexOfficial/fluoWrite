@@ -47,54 +47,60 @@
       bind:ref={hover.contentEl}
       align="start"
       sideOffset={5}
-      class="z-50 min-w-44 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+      class="topbar-menu-motion z-50 min-w-44 text-sm text-popover-foreground"
+      inert={!hover.open}
       onOpenAutoFocus={hover.handleOpenAutoFocus}
       onCloseAutoFocus={hover.handleCloseAutoFocus}
       onpointerenter={hover.cancelDismiss}
       onpointerdown={hover.takeExplicitOwnership}
       onkeydown={hover.takeExplicitOwnership}
     >
-      <DropdownMenu.Group>
-        <DropdownMenu.GroupHeading class="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-          {localization.t("theme.label")}
-        </DropdownMenu.GroupHeading>
-        <DropdownMenu.RadioGroup value={theme.preference} onValueChange={setThemePreference}>
-          <DropdownMenu.RadioItem value="system" class={itemClass}>
-            <span>{systemThemeLabel}</span>
-            {#if theme.preference === "system"}
-              <CheckIcon aria-hidden="true" class="size-4" />
-            {/if}
-          </DropdownMenu.RadioItem>
-          <DropdownMenu.RadioItem value="light" class={itemClass}>
-            <span>{localization.t("theme.light")}</span>
-            {#if theme.preference === "light"}
-              <CheckIcon aria-hidden="true" class="size-4" />
-            {/if}
-          </DropdownMenu.RadioItem>
-          <DropdownMenu.RadioItem value="dark" class={itemClass}>
-            <span>{localization.t("theme.dark")}</span>
-            {#if theme.preference === "dark"}
-              <CheckIcon aria-hidden="true" class="size-4" />
-            {/if}
-          </DropdownMenu.RadioItem>
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Group>
-      <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
-      <DropdownMenu.Group>
-        <DropdownMenu.GroupHeading class="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-          {localization.t("language.label")}
-        </DropdownMenu.GroupHeading>
-        <DropdownMenu.RadioGroup value={localization.locale} onValueChange={setLocale}>
-          {#each INTERFACE_LANGUAGES as language (language.id)}
-            <DropdownMenu.RadioItem value={language.id} class={itemClass} lang={language.id}>
-              <span>{language.name}</span>
-              {#if localization.locale === language.id}
+      <div
+        role="none"
+        class="topbar-menu-surface w-full rounded-md border bg-popover p-1 shadow-md"
+      >
+        <DropdownMenu.Group>
+          <DropdownMenu.GroupHeading class="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+            {localization.t("theme.label")}
+          </DropdownMenu.GroupHeading>
+          <DropdownMenu.RadioGroup value={theme.preference} onValueChange={setThemePreference}>
+            <DropdownMenu.RadioItem value="system" class={itemClass}>
+              <span>{systemThemeLabel}</span>
+              {#if theme.preference === "system"}
                 <CheckIcon aria-hidden="true" class="size-4" />
               {/if}
             </DropdownMenu.RadioItem>
-          {/each}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Group>
+            <DropdownMenu.RadioItem value="light" class={itemClass}>
+              <span>{localization.t("theme.light")}</span>
+              {#if theme.preference === "light"}
+                <CheckIcon aria-hidden="true" class="size-4" />
+              {/if}
+            </DropdownMenu.RadioItem>
+            <DropdownMenu.RadioItem value="dark" class={itemClass}>
+              <span>{localization.t("theme.dark")}</span>
+              {#if theme.preference === "dark"}
+                <CheckIcon aria-hidden="true" class="size-4" />
+              {/if}
+            </DropdownMenu.RadioItem>
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Group>
+        <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
+        <DropdownMenu.Group>
+          <DropdownMenu.GroupHeading class="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+            {localization.t("language.label")}
+          </DropdownMenu.GroupHeading>
+          <DropdownMenu.RadioGroup value={localization.locale} onValueChange={setLocale}>
+            {#each INTERFACE_LANGUAGES as language (language.id)}
+              <DropdownMenu.RadioItem value={language.id} class={itemClass} lang={language.id}>
+                <span>{language.name}</span>
+                {#if localization.locale === language.id}
+                  <CheckIcon aria-hidden="true" class="size-4" />
+                {/if}
+              </DropdownMenu.RadioItem>
+            {/each}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Group>
+      </div>
     </DropdownMenu.Content>
   </DropdownMenu.Portal>
 </DropdownMenu.Root>

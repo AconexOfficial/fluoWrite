@@ -24,6 +24,10 @@ describe("createMenuHoverOpen", () => {
     vi.useRealTimers();
   });
 
+  it("uses the approved 200 ms dwell", () => {
+    expect(MENU_HOVER_OPEN_DELAY_MS).toBe(200);
+  });
+
   it("does not arm from a boundary-only pointerenter", () => {
     const open = vi.fn();
     const hover = createMenuHoverOpen({ isOpen: () => false, open });

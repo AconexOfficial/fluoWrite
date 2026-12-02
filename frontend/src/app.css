@@ -147,3 +147,66 @@
 .wails-no-drag {
   --wails-draggable: no-drag;
 }
+
+@keyframes topbar-menu-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes topbar-menu-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes topbar-menu-slide-in {
+  from {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes topbar-menu-slide-out {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-4px);
+  }
+}
+
+/* The outer layer animates only opacity so its measured hover rect stays
+   stable; the inner surface carries the approved vertical slide. */
+.topbar-menu-motion {
+  animation: topbar-menu-fade-in 150ms ease-out;
+}
+
+.topbar-menu-motion[data-state="closed"] {
+  animation: topbar-menu-fade-out 150ms ease-in;
+}
+
+.topbar-menu-motion > .topbar-menu-surface {
+  animation: topbar-menu-slide-in 150ms ease-out;
+}
+
+.topbar-menu-motion[data-state="closed"] > .topbar-menu-surface {
+  animation: topbar-menu-slide-out 150ms ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar-menu-motion,
+  .topbar-menu-motion[data-state="closed"],
+  .topbar-menu-motion > .topbar-menu-surface,
+  .topbar-menu-motion[data-state="closed"] > .topbar-menu-surface {
+    animation: none !important;
+  }
+}

@@ -1,10 +1,9 @@
 /**
- * Dwell before a closed top-bar menu opens from pointer rest.
+ * Approved dwell before a closed top-bar menu opens from pointer rest.
  *
- * In Windows desktop trials, 300 ms was more responsive than 400 ms and both
- * kept the menus closed during quick pointer crossings.
+ * Native desktop validation settled on 200 ms.
  */
-export const MENU_HOVER_OPEN_DELAY_MS = 300;
+export const MENU_HOVER_OPEN_DELAY_MS = 200;
 
 /**
  * Grace period after the pointer leaves a hover-opened trigger and dropdown.

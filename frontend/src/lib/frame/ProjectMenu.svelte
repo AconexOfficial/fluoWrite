@@ -50,42 +50,48 @@
       bind:ref={hover.contentEl}
       align="start"
       sideOffset={5}
-      class="z-50 min-w-40 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+      class="topbar-menu-motion z-50 min-w-40 text-sm text-popover-foreground"
+      inert={!hover.open}
       onOpenAutoFocus={hover.handleOpenAutoFocus}
       onCloseAutoFocus={hover.handleCloseAutoFocus}
       onpointerenter={hover.cancelDismiss}
       onpointerdown={hover.takeExplicitOwnership}
       onkeydown={hover.takeExplicitOwnership}
     >
-      <DropdownMenu.Item
-        disabled={busy || !canChangeProject}
-        onSelect={newProject}
-        class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+      <div
+        role="none"
+        class="topbar-menu-surface w-full rounded-md border bg-popover p-1 shadow-md"
       >
-        {localization.t("project.new")}
-      </DropdownMenu.Item>
-      <DropdownMenu.Item
-        disabled={busy || !canChangeProject}
-        onSelect={openProject}
-        class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
-      >
-        {localization.t("project.open")}
-      </DropdownMenu.Item>
-      <DropdownMenu.Item
-        disabled={busy || !canSave}
-        onSelect={saveProject}
-        class="flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
-      >
-        {localization.t("project.save")}
-        <kbd class="text-xs text-muted-foreground">{shortcut}</kbd>
-      </DropdownMenu.Item>
-      <DropdownMenu.Item
-        disabled={busy || !canClose}
-        onSelect={closeProject}
-        class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
-      >
-        {localization.t("project.close")}
-      </DropdownMenu.Item>
+        <DropdownMenu.Item
+          disabled={busy || !canChangeProject}
+          onSelect={newProject}
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+        >
+          {localization.t("project.new")}
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          disabled={busy || !canChangeProject}
+          onSelect={openProject}
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+        >
+          {localization.t("project.open")}
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          disabled={busy || !canSave}
+          onSelect={saveProject}
+          class="flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+        >
+          {localization.t("project.save")}
+          <kbd class="text-xs text-muted-foreground">{shortcut}</kbd>
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          disabled={busy || !canClose}
+          onSelect={closeProject}
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+        >
+          {localization.t("project.close")}
+        </DropdownMenu.Item>
+      </div>
     </DropdownMenu.Content>
   </DropdownMenu.Portal>
 </DropdownMenu.Root>
