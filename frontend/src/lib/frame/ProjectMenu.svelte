@@ -1,6 +1,7 @@
 <script lang="ts">
   import { DropdownMenu } from "bits-ui";
   import { localization } from "$lib/shared/i18n/localization.svelte";
+  import { createMenuHoverSession } from "./menu-hover-session.svelte";
 
   let {
     openProject,
@@ -12,6 +13,7 @@
     canClose,
     shortcut,
     busy,
+    modalOpen,
   }: {
     openProject: () => void;
     newProject: () => void;
@@ -22,51 +24,74 @@
     canClose: boolean;
     shortcut: string;
     busy: boolean;
+    modalOpen: boolean;
   } = $props();
+
+  const hover = createMenuHoverSession({
+    isBlocked: () => busy || modalOpen,
+  });
 </script>
 
-<DropdownMenu.Root>
+<DropdownMenu.Root bind:open={hover.open} onOpenChange={hover.handleOpenChange}>
   <DropdownMenu.Trigger
+    bind:ref={hover.triggerEl}
     disabled={busy}
-    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent disabled:opacity-50"
+    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent disabled:opacity-50 aria-expanded:bg-sidebar-accent"
+    onpointerenter={hover.handlePointerEnter}
+    onpointermove={hover.handlePointerMove}
+    onpointerleave={hover.handlePointerLeave}
+    onpointerdown={hover.handlePointerDown}
+    onkeydown={hover.handleKeyDown}
   >
     {localization.t("project.menu")}
   </DropdownMenu.Trigger>
   <DropdownMenu.Portal>
     <DropdownMenu.Content
+      bind:ref={hover.contentEl}
       align="start"
       sideOffset={5}
-      class="z-50 min-w-40 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+      class="topbar-menu-motion z-50 min-w-40 text-sm text-popover-foreground"
+      inert={!hover.open}
+      onOpenAutoFocus={hover.handleOpenAutoFocus}
+      onCloseAutoFocus={hover.handleCloseAutoFocus}
+      onpointerenter={hover.cancelDismiss}
+      onpointerdown={hover.takeExplicitOwnership}
+      onkeydown={hover.takeExplicitOwnership}
     >
-      <DropdownMenu.Item
-        disabled={busy || !canChangeProject}
-        onSelect={newProject}
-        class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+      <div
+        role="none"
+        class="topbar-menu-surface w-full rounded-md border bg-popover p-1 shadow-md"
       >
-        {localization.t("project.new")}
-      </DropdownMenu.Item>
-      <DropdownMenu.Item
-        disabled={busy || !canChangeProject}
-        onSelect={openProject}
-        class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
-      >
-        {localization.t("project.open")}
-      </DropdownMenu.Item>
-      <DropdownMenu.Item
-        disabled={busy || !canSave}
-        onSelect={saveProject}
-        class="flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
-      >
-        {localization.t("project.save")}
-        <kbd class="text-xs text-muted-foreground">{shortcut}</kbd>
-      </DropdownMenu.Item>
-      <DropdownMenu.Item
-        disabled={busy || !canClose}
-        onSelect={closeProject}
-        class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
-      >
-        {localization.t("project.close")}
-      </DropdownMenu.Item>
+        <DropdownMenu.Item
+          disabled={busy || !canChangeProject}
+          onSelect={newProject}
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
+        >
+          {localization.t("project.new")}
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          disabled={busy || !canChangeProject}
+          onSelect={openProject}
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
+        >
+          {localization.t("project.open")}
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          disabled={busy || !canSave}
+          onSelect={saveProject}
+          class="flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
+        >
+          {localization.t("project.save")}
+          <kbd class="text-xs text-muted-foreground">{shortcut}</kbd>
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          disabled={busy || !canClose}
+          onSelect={closeProject}
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
+        >
+          {localization.t("project.close")}
+        </DropdownMenu.Item>
+      </div>
     </DropdownMenu.Content>
   </DropdownMenu.Portal>
 </DropdownMenu.Root>
