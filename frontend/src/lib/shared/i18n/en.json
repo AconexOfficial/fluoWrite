@@ -40,6 +40,7 @@
   "manuscript.pasteHistoryFull": "The paste request history is full. Close and reopen the project before pasting again.",
   "manuscript.pasteUnsettled": "The paste result could not be confirmed. Retry the same paste, or close and reopen the project to check the result.",
   "manuscript.groupName": "Group name",
+  "manuscript.textName": "Text name",
   "manuscript.renameBlock": "Rename {{name}}",
   "manuscript.renameControl": "Block names cannot contain control characters.",
   "manuscript.renameTooLong": "Block names must be 255 characters or fewer.",

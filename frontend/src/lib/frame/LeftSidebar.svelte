@@ -12,6 +12,7 @@
     headerHeightPx?: number;
     railItems?: readonly ActivityRailItem[];
     activeRailId: string;
+    selectionBlocked?: () => boolean;
     onSelectRailItem: (id: string) => void;
     resizing?: boolean;
     railHeader?: Snippet | undefined;
@@ -29,6 +30,7 @@
     headerHeightPx = FRAME_DEFAULTS.sidebarHeaderHeight,
     railItems = [],
     activeRailId,
+    selectionBlocked = () => false,
     onSelectRailItem,
     resizing = false,
     railHeader,
@@ -66,6 +68,7 @@
                   type="button"
                   aria-label={item.label}
                   aria-pressed={isActive}
+                  aria-disabled={selectionBlocked() || undefined}
                   class={cn(
                     "relative inline-flex size-9 items-center justify-center rounded-lg transition-colors",
                     isActive
@@ -73,6 +76,7 @@
                       : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
                   )}
                   onclick={() => {
+                    if (selectionBlocked()) return;
                     onSelectRailItem(item.id);
                   }}
                 >

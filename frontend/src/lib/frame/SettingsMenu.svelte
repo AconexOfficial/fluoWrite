@@ -3,12 +3,29 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import { INTERFACE_LANGUAGES, localization } from "$lib/shared/i18n/localization.svelte";
   import { createMenuHoverSession } from "./menu-hover-session.svelte";
+  import {
+    guardMenuTriggerClick,
+    guardMenuTriggerKey,
+    guardMenuTriggerPointer,
+  } from "./menu-trigger-guard";
   import type { ThemeController } from "./theme.svelte";
 
-  let { theme, modalOpen }: { theme: ThemeController; modalOpen: boolean } = $props();
+  let {
+    theme,
+    modalOpen,
+    pointerBlocked,
+    activationBlocked,
+    keyboardBlocked,
+  }: {
+    theme: ThemeController;
+    modalOpen: boolean;
+    pointerBlocked: () => boolean;
+    activationBlocked: () => boolean;
+    keyboardBlocked: () => boolean;
+  } = $props();
 
   const hover = createMenuHoverSession({
-    isBlocked: () => modalOpen,
+    isBlocked: () => modalOpen || keyboardBlocked(),
   });
 
   const itemClass =
@@ -31,17 +48,30 @@
 </script>
 
 <DropdownMenu.Root bind:open={hover.open} onOpenChange={hover.handleOpenChange}>
-  <DropdownMenu.Trigger
-    bind:ref={hover.triggerEl}
-    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent"
-    onpointerenter={hover.handlePointerEnter}
-    onpointermove={hover.handlePointerMove}
-    onpointerleave={hover.handlePointerLeave}
-    onpointerdown={hover.handlePointerDown}
-    onkeydown={hover.handleKeyDown}
+  <span
+    class="contents"
+    onpointerdowncapture={(event) => {
+      guardMenuTriggerPointer(event, pointerBlocked());
+    }}
+    onkeydowncapture={(event) => {
+      guardMenuTriggerKey(event, keyboardBlocked());
+    }}
+    onclickcapture={(event) => {
+      guardMenuTriggerClick(event, activationBlocked());
+    }}
   >
-    {localization.t("settings.label")}
-  </DropdownMenu.Trigger>
+    <DropdownMenu.Trigger
+      bind:ref={hover.triggerEl}
+      class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent"
+      onpointerenter={hover.handlePointerEnter}
+      onpointermove={hover.handlePointerMove}
+      onpointerleave={hover.handlePointerLeave}
+      onpointerdown={hover.handlePointerDown}
+      onkeydown={hover.handleKeyDown}
+    >
+      {localization.t("settings.label")}
+    </DropdownMenu.Trigger>
+  </span>
   <DropdownMenu.Portal>
     <DropdownMenu.Content
       bind:ref={hover.contentEl}

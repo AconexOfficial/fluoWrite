@@ -15,6 +15,7 @@
     railItems?: readonly ActivityRailItem[];
     bridge?: WindowControlsBridge | undefined;
     fullscreen?: boolean | undefined;
+    railSelectionBlocked?: () => boolean;
     mainScrollable?: boolean;
     titleBarLeading?: Snippet | undefined;
     titleBarCenter?: Snippet | undefined;
@@ -41,6 +42,7 @@
     railItems = [],
     bridge,
     fullscreen = false,
+    railSelectionBlocked = () => false,
     mainScrollable = true,
     titleBarLeading,
     titleBarCenter,
@@ -127,7 +129,9 @@
         widthPx={leftSidebarWidth ?? layout.leftSidebarWidth}
         {railItems}
         activeRailId={layout.activeRailId}
+        selectionBlocked={railSelectionBlocked}
         onSelectRailItem={(id: string) => {
+          if (railSelectionBlocked()) return;
           layout.selectRailItem(id);
         }}
         resizing={leftSidebarResizing}
