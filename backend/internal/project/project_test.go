@@ -13,6 +13,9 @@ import (
 const (
 	partTitle    = "Part"
 	wrapperTitle = "Wrapper"
+	chapterName  = "Chapter"
+	textOnePath  = "content/Text 1.md"
+	textTwoPath  = "content/Text 2.md"
 )
 
 const singleChapter = manifestHeader + `manuscript:

@@ -22,11 +22,11 @@ func TestAddBlockPersistsInsertionOrder(t *testing.T) {
 
 	reopened := openFixture(t, folder)
 	blocks := reopened.Manifest().Manuscript
-	if len(blocks) != 3 || blocks[1].Path != "content/Text 2.md" || blocks[2].Title != "Chapter" {
+	if len(blocks) != 3 || blocks[1].Path != textTwoPath || blocks[2].Title != chapterName {
 		t.Fatalf("unexpected root order: %+v", blocks)
 	}
 	children := blocks[2].Children
-	if len(children) != 2 || children[0].Path != "content/Text 1.md" || children[1].Title != "Second" {
+	if len(children) != 2 || children[0].Path != textOnePath || children[1].Title != "Second" {
 		t.Fatalf("unexpected Group order: %+v", children)
 	}
 	text, err := reopened.ReadMarkdown(t.Context(), children[0].Path)
@@ -57,7 +57,7 @@ func TestAddBlockDoesNotOverwriteUnlistedText(t *testing.T) {
 		t.Fatal(err)
 	}
 	added := addBlockForTest(t, book, project.BlockCreation{Type: project.MarkdownBlock}, []int{1})
-	if added.Manifest.Manuscript[1].Path != "content/Text 2.md" {
+	if added.Manifest.Manuscript[1].Path != textTwoPath {
 		t.Fatalf("unexpected path: %+v", added.Manifest.Manuscript[1])
 	}
 	data, err := os.ReadFile(existing)

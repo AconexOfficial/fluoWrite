@@ -41,11 +41,14 @@ export interface BlockBatchMoveResult {
 /**
  * BlockCreation requests a block at the root, inside the selected group, or after the selected text.
  * Anchor is the zero-based address of the selected block; an empty anchor targets the root.
- * After inserts a sibling even when the anchor is a Group.
+ * After inserts a sibling even when the anchor is a Group. To set DisplayName,
+ * leave the legacy Title empty. DisplayName follows the block-name rules; an
+ * explicit blank value stores the blank display name.
  */
 export interface BlockCreation {
     "type": string;
     "title"?: string;
+    "displayName"?: string | null;
     "anchor"?: number[] | null;
     "after"?: boolean;
 }
@@ -68,9 +71,11 @@ export interface BlockDeletionResult {
 
 /**
  * BlockGrouping requests a named wrapper around the selected manuscript addresses.
+ * To set DisplayName, leave the legacy Title empty. DisplayName may be blank.
  */
 export interface BlockGrouping {
     "title": string;
+    "displayName"?: string | null;
     "addresses": (number[] | null)[] | null;
 }
 
