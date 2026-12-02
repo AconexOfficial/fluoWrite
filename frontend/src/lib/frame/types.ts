@@ -96,6 +96,9 @@ export interface WindowControlsBridge {
   minimise(): Promise<void>;
   toggleMaximise(): Promise<void>;
   isMaximised(): Promise<boolean>;
+  toggleFullscreen(): Promise<void>;
+  /** Resolves native fullscreen state, or null when the query is unavailable. */
+  isFullscreen(): Promise<boolean | null>;
   close(): Promise<void>;
   setBackgroundColour(r: number, g: number, b: number, a: number): Promise<void>;
   isMac(): boolean;

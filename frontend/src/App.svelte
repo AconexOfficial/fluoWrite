@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { Events, Window } from "@wailsio/runtime";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
@@ -12,8 +12,11 @@
   import {
     MainFrame,
     createFrameLayout,
+    createFullscreenController,
     createThemeController,
     createWailsWindowBridge,
+    handleFullscreenKeydown,
+    subscribeWindowFullscreen,
     suppressDefaultContextMenu,
     type ActivityRailItem,
   } from "$lib/frame/index.js";
@@ -723,6 +726,13 @@
     suppressDefaultContextMenu(event, windowBridge.isDebug());
   }
 
+  function handleFullscreenShortcut(event: KeyboardEvent): void {
+    handleFullscreenKeydown(event, fullscreen, {
+      modalOpen,
+      canEnter: project !== null,
+    });
+  }
+
   async function runProjectOperation(
     operation: () => Promise<void>,
     options: { allowCloseUncertain?: boolean } = {},
@@ -754,9 +764,14 @@
   ]);
 
   const windowBridge = createWailsWindowBridge();
+  const fullscreen = createFullscreenController(windowBridge, subscribeWindowFullscreen);
   const layout = createFrameLayout({ defaultActiveRailId: "manuscript" });
   const theme = createThemeController({ windowBridge });
   const closeGuard = createRestoreCloseGuard();
+
+  onDestroy(() => {
+    fullscreen.dispose();
+  });
 
   const activeRailLabel = $derived(
     railItems.find((item) => item.id === layout.activeRailId)?.label ??
@@ -779,8 +794,15 @@
   onMount(() => theme.attach(document.documentElement));
   onMount(() => {
     const unsubscribe = Events.On("project:close-requested", requestClose);
+    const onKeyDown = (event: KeyboardEvent): void => {
+      handleFullscreenShortcut(event);
+    };
+    window.addEventListener("keydown", onKeyDown);
     void restoreLastProject();
-    return unsubscribe;
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      unsubscribe();
+    };
   });
 
   $effect(() => {
@@ -791,7 +813,7 @@
 <svelte:window onkeydown={handleSaveShortcut} oncontextmenu={handleContextMenu} />
 <AppNotice bind:this={appNotice} />
 
-<MainFrame {layout} {railItems} bridge={windowBridge}>
+<MainFrame {layout} {railItems} bridge={windowBridge} fullscreen={fullscreen.active}>
   {#snippet titleBarLeading()}
     <button
       type="button"

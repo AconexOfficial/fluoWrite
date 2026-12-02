@@ -14,6 +14,7 @@
     layout: FrameLayoutController;
     railItems?: readonly ActivityRailItem[];
     bridge?: WindowControlsBridge | undefined;
+    fullscreen?: boolean | undefined;
     mainScrollable?: boolean;
     titleBarLeading?: Snippet | undefined;
     titleBarCenter?: Snippet | undefined;
@@ -36,6 +37,7 @@
     layout,
     railItems = [],
     bridge,
+    fullscreen = false,
     mainScrollable = true,
     titleBarLeading,
     titleBarCenter,
@@ -107,6 +109,7 @@
   >
     <TitleBar
       {bridge}
+      {fullscreen}
       leading={titleBarLeading}
       center={titleBarCenter}
       trailing={titleBarTrailing}

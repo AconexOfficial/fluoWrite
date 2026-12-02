@@ -6,12 +6,14 @@
   import type { Snippet } from "svelte";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import { cn } from "$lib/utils.js";
+  import { shouldToggleMaximiseOnDoubleClick } from "./title-bar";
   import { FRAME_DEFAULTS, type WindowControlsBridge } from "./types";
   import { createWailsWindowBridge, subscribeWindowMaximised } from "./window-bridge";
 
   interface Props {
     heightPx?: number;
     bridge?: WindowControlsBridge | undefined;
+    fullscreen?: boolean | undefined;
     leading?: Snippet | undefined;
     center?: Snippet | undefined;
     trailing?: Snippet | undefined;
@@ -21,6 +23,7 @@
   let {
     heightPx = FRAME_DEFAULTS.titleBarHeight,
     bridge,
+    fullscreen = false,
     leading,
     center,
     trailing,
@@ -47,11 +50,8 @@
   });
 
   function handleDoubleClick(event: MouseEvent): void {
-    const target = event.target;
-    if (
-      target instanceof Element &&
-      target.closest("button, a, input, select, textarea, [role='button'], .wails-no-drag")
-    ) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!shouldToggleMaximiseOnDoubleClick(target, fullscreen)) {
       return;
     }
     void resolvedBridge.toggleMaximise();
@@ -68,7 +68,7 @@
   )}
 >
   <div class="flex min-w-0 items-center gap-1.5">
-    {#if isMac}
+    {#if isMac && !fullscreen}
       <div class="wails-no-drag mr-1 flex items-center gap-1.5 px-1">
         <button
           type="button"
@@ -112,7 +112,7 @@
       </div>
     {/if}
 
-    {#if !isMac}
+    {#if !isMac && !fullscreen}
       <div class="wails-no-drag ml-1 flex items-center">
         <button
           type="button"

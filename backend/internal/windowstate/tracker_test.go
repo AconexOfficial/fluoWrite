@@ -40,6 +40,58 @@ func TestTrackerKeepsNormalBoundsThroughMaximizeAndMinimize(t *testing.T) {
 	}, harness.saves)
 }
 
+func TestTrackerKeepsNormalPlacementThroughFullscreen(t *testing.T) {
+	harness := newTrackerHarness(windowstate.Snapshot{Bounds: rect(100, 100, 800, 600)})
+	tracker := harness.newTracker()
+	tracker.Start(newPlacement(100, 100, 800, 600, false))
+
+	// Fullscreen makes the native normal rectangle monitor-sized. It must not
+	// replace the last restored placement.
+	harness.setSnapshot(windowstate.Snapshot{
+		Bounds:          rect(0, 0, 1920, 1080),
+		NormalBounds:    rect(0, 0, 1920, 1080),
+		HasNormalBounds: true,
+		Fullscreen:      true,
+	})
+	tracker.Observe()
+
+	harness.setSnapshot(windowstate.Snapshot{Bounds: rect(100, 100, 800, 600)})
+	tracker.Observe()
+
+	require.Equal(t, []windowstate.Placement{
+		newPlacement(100, 100, 800, 600, false),
+	}, harness.saves)
+}
+
+func TestTrackerKeepsMaximizedPlacementThroughFullscreen(t *testing.T) {
+	harness := newTrackerHarness(windowstate.Snapshot{
+		Bounds:          rect(0, 0, 1920, 1040),
+		NormalBounds:    rect(100, 100, 800, 600),
+		HasNormalBounds: true,
+		Maximized:       true,
+	})
+	tracker := harness.newTracker()
+	tracker.Start(newPlacement(100, 100, 800, 600, true))
+
+	harness.setSnapshot(windowstate.Snapshot{
+		Bounds:          rect(0, 0, 1920, 1080),
+		NormalBounds:    rect(0, 0, 1920, 1080),
+		HasNormalBounds: true,
+		Maximized:       true,
+		Fullscreen:      true,
+	})
+	tracker.Observe()
+
+	// The exit restore may not expose native normal bounds; the cached
+	// pre-fullscreen normal bounds and maximized flag must still be used.
+	harness.setSnapshot(windowstate.Snapshot{Bounds: rect(0, 0, 1920, 1040), Maximized: true})
+	tracker.Observe()
+
+	require.Equal(t, []windowstate.Placement{
+		newPlacement(100, 100, 800, 600, true),
+	}, harness.saves)
+}
+
 func TestTrackerPrefersLatestNativeNormalBoundsOnMaximize(t *testing.T) {
 	harness := newTrackerHarness(windowstate.Snapshot{Bounds: rect(100, 100, 800, 600)})
 	tracker := harness.newTracker()
