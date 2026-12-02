@@ -270,6 +270,28 @@ describe("project tree resizer interactions", () => {
     },
   );
 
+  it("drops an in-flight resize when its folder is forgotten for recreation", () => {
+    const { storage, controller } = setup();
+    controller.resizeTo(300);
+    const target = new FakeResizerTarget();
+    const detach = attachProjectTreeResizer(target, controller);
+
+    target.dispatch("pointerdown", pointerEvent(100));
+    target.dispatch("pointermove", pointerEvent(140));
+    expect(controller.width).toBe(340);
+
+    controller.forgetSavedWidth("Lantern");
+    expect(controller.width).toBe(372);
+    expect(controller.resizing).toBe(false);
+
+    target.dispatch("pointermove", pointerEvent(500));
+    target.dispatch("pointerup", pointerEvent(500));
+    expect(controller.width).toBe(372);
+    expect(readStoredWidths(storage)).toEqual({});
+
+    detach();
+  });
+
   it("ignores delayed move and commit events after a project switch", () => {
     const { storage, controller } = setup();
     controller.resizeTo(300);

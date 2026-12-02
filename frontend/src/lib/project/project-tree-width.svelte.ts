@@ -35,6 +35,12 @@ export interface ProjectTreeWidthController {
   /** Switches the owning folder and loads its saved width, or the default. */
   setActiveFolder(folder: string | undefined): void;
   /**
+   * Removes a saved width for the exact folder and resets the rendered width
+   * plus any gesture when it is active. Used only after a new project is
+   * created so a deleted-and-recreated folder starts at the default.
+   */
+  forgetSavedWidth(folder: string | undefined): void;
+  /**
    * Starts a width gesture and returns its fencing token, or undefined when no
    * project is active or another gesture already owns the width.
    */
@@ -157,7 +163,7 @@ export function createProjectTreeWidth(
 ): ProjectTreeWidthController {
   const storage = options.storage === undefined ? getDefaultStorage() : options.storage;
   const storageKey = options.storageKey ?? PROJECT_TREE_WIDTH_STORAGE_KEY;
-  const savedWidths = loadWidths(storage, storageKey);
+  let savedWidths = loadWidths(storage, storageKey);
 
   let activeFolder = $state<string | undefined>(undefined);
   let width = $state<number>(PROJECT_TREE_WIDTH_DEFAULTS.defaultWidth);
@@ -184,6 +190,31 @@ export function createProjectTreeWidth(
       activeFolder === undefined
         ? PROJECT_TREE_WIDTH_DEFAULTS.defaultWidth
         : savedWidth(activeFolder);
+  }
+
+  function forgetSavedWidth(folder: string | undefined): void {
+    const target = normalizeFolder(folder);
+    if (target === undefined) {
+      return;
+    }
+    // A recreated folder may still be the rendered folder if activation has
+    // not switched yet. Reset it and invalidate any gesture even when no saved
+    // entry exists, so the new project starts from the default width.
+    if (target === activeFolder) {
+      activeGesture = undefined;
+      width = PROJECT_TREE_WIDTH_DEFAULTS.defaultWidth;
+    }
+    if (!Object.hasOwn(savedWidths, target)) {
+      return;
+    }
+    const remaining = emptyWidths();
+    for (const [key, value] of Object.entries(savedWidths)) {
+      if (key !== target) {
+        remaining[key] = value;
+      }
+    }
+    savedWidths = remaining;
+    saveWidths(storage, storageKey, savedWidths);
   }
 
   function beginGesture(): number | undefined {
@@ -242,6 +273,7 @@ export function createProjectTreeWidth(
       return resizing;
     },
     setActiveFolder,
+    forgetSavedWidth,
     beginGesture,
     previewWidth,
     commitWidth,

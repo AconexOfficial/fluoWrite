@@ -252,6 +252,92 @@ describe("project tree width preferences", () => {
     expect(readStoredWidths(storage)).toEqual({ Lantern: 350 });
   });
 
+  it("forgets only the exact saved width for a newly created folder", () => {
+    const storage = createMemoryStorage();
+    const treeWidth = createProjectTreeWidth({ storage });
+
+    treeWidth.setActiveFolder("Reused");
+    resize(treeWidth, 278);
+    treeWidth.setActiveFolder("Other");
+    resize(treeWidth, 410);
+
+    // A normal reopen still restores the saved width.
+    treeWidth.setActiveFolder("Reused");
+    expect(treeWidth.width).toBe(278);
+
+    treeWidth.setActiveFolder("Other");
+    treeWidth.forgetSavedWidth("Reused");
+    treeWidth.setActiveFolder("Reused");
+    expect(treeWidth.width).toBe(372);
+
+    treeWidth.setActiveFolder("Other");
+    expect(treeWidth.width).toBe(410);
+    expect(readStoredWidths(storage)).toEqual({ Other: 410 });
+  });
+
+  it("resets the active folder width and invalidates its gesture when forgotten", () => {
+    const storage = createMemoryStorage();
+    const treeWidth = createProjectTreeWidth({ storage });
+
+    treeWidth.setActiveFolder("Reused");
+    resize(treeWidth, 300);
+    const staleGesture = begin(treeWidth);
+    treeWidth.previewWidth(staleGesture, 400);
+    expect(treeWidth.resizing).toBe(true);
+
+    treeWidth.forgetSavedWidth("Reused");
+    expect(treeWidth.width).toBe(372);
+    expect(treeWidth.resizing).toBe(false);
+    expect(readStoredWidths(storage)).toEqual({});
+
+    treeWidth.previewWidth(staleGesture, 420);
+    treeWidth.commitWidth(staleGesture);
+    expect(treeWidth.width).toBe(372);
+    expect(readStoredWidths(storage)).toEqual({});
+  });
+
+  it("resets an active preview even when the folder has no saved entry", () => {
+    const storage = createMemoryStorage();
+    const treeWidth = createProjectTreeWidth({ storage });
+
+    treeWidth.setActiveFolder("Blank");
+    const gesture = begin(treeWidth);
+    treeWidth.previewWidth(gesture, 300);
+    expect(treeWidth.resizing).toBe(true);
+    expect(storage.data.has(PROJECT_TREE_WIDTH_STORAGE_KEY)).toBe(false);
+
+    treeWidth.forgetSavedWidth("Blank");
+    expect(treeWidth.width).toBe(372);
+    expect(treeWidth.resizing).toBe(false);
+    expect(storage.data.has(PROJECT_TREE_WIDTH_STORAGE_KEY)).toBe(false);
+  });
+
+  it("resets in memory when the deletion write fails; relaunch may restore the stale entry", () => {
+    const data = new Map<string, string>([
+      [PROJECT_TREE_WIDTH_STORAGE_KEY, JSON.stringify({ Reused: 278 })],
+    ]);
+    const denied: StorageLike & { data: Map<string, string> } = {
+      data,
+      getItem: (key) => data.get(key) ?? null,
+      setItem: () => {
+        throw new Error("storage denied");
+      },
+    };
+    const treeWidth = createProjectTreeWidth({ storage: denied });
+    treeWidth.setActiveFolder("Reused");
+    expect(treeWidth.width).toBe(278);
+
+    expect(() => {
+      treeWidth.forgetSavedWidth("Reused");
+    }).not.toThrow();
+    expect(treeWidth.width).toBe(372);
+    expect(treeWidth.resizing).toBe(false);
+
+    const relaunched = createProjectTreeWidth({ storage: denied });
+    relaunched.setActiveFolder("Reused");
+    expect(relaunched.width).toBe(278);
+  });
+
   it("rehydrates each project's saved width in a new controller", () => {
     const storage = createMemoryStorage();
     const first = createProjectTreeWidth({ storage });

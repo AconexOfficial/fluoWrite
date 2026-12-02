@@ -565,7 +565,12 @@
           return null;
         }
       },
-      (opened) => opened.title,
+      (opened) => {
+        // A newly created folder is a new project even when its name matches a
+        // previously deleted project, so it must not inherit that stale width.
+        projectTreeWidth.forgetSavedWidth(opened.title);
+        return opened.title;
+      },
     );
   }
 
