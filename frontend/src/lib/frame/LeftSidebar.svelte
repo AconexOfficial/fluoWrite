@@ -3,7 +3,7 @@
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { localization } from "$lib/shared/i18n/localization.svelte";
   import { cn } from "$lib/utils.js";
-  import { FRAME_DEFAULTS, type ActivityRailItem } from "./types";
+  import { FRAME_DEFAULTS, FRAME_ELEMENT_IDS, type ActivityRailItem } from "./types";
 
   interface Props {
     open: boolean;
@@ -13,9 +13,11 @@
     railItems?: readonly ActivityRailItem[];
     activeRailId: string;
     onSelectRailItem: (id: string) => void;
+    resizing?: boolean;
     railHeader?: Snippet | undefined;
     railFooter?: Snippet | undefined;
     header?: Snippet | undefined;
+    resizer?: Snippet | undefined;
     children?: Snippet | undefined;
     class?: string | undefined;
   }
@@ -28,9 +30,11 @@
     railItems = [],
     activeRailId,
     onSelectRailItem,
+    resizing = false,
     railHeader,
     railFooter,
     header,
+    resizer,
     children,
     class: className,
   }: Props = $props();
@@ -97,29 +101,41 @@
     </div>
   </nav>
 
-  <aside
-    aria-label={localization.t("shell.leftSidebar")}
-    aria-hidden={!open}
-    style:width={open ? `${String(widthPx)}px` : "0px"}
-    class={cn(
-      "flex h-full min-h-0 shrink-0 flex-col overflow-hidden transition-[width,opacity,visibility] duration-200 ease-out",
-      open
-        ? "pointer-events-auto visible border-r border-sidebar-border/60 opacity-100"
-        : "pointer-events-none invisible opacity-0",
-    )}
-  >
-    <div style:width="{widthPx}px" class="flex h-full min-h-0 flex-col">
-      {#if header}
-        <div
-          style:height="{headerHeightPx}px"
-          class="flex shrink-0 items-center border-b border-sidebar-border/60 px-3"
-        >
-          {@render header()}
+  <div class="relative h-full min-h-0 shrink-0">
+    <aside
+      id={FRAME_ELEMENT_IDS.leftSidebar}
+      aria-label={localization.t("shell.leftSidebar")}
+      aria-hidden={!open}
+      style:width={open ? `${String(widthPx)}px` : "0px"}
+      class={cn(
+        "flex h-full min-h-0 shrink-0 flex-col overflow-hidden",
+        resizing
+          ? "transition-none"
+          : "transition-[width,opacity,visibility] duration-200 ease-out",
+        open
+          ? "pointer-events-auto visible border-r border-sidebar-border/60 opacity-100"
+          : "pointer-events-none invisible opacity-0",
+      )}
+    >
+      <div style:width="{widthPx}px" class="flex h-full min-h-0 flex-col">
+        {#if header}
+          <div
+            style:height="{headerHeightPx}px"
+            class="flex shrink-0 items-center border-b border-sidebar-border/60 px-3"
+          >
+            {@render header()}
+          </div>
+        {/if}
+        <div class="min-h-0 flex-1 overflow-y-auto p-3">
+          {@render children?.()}
         </div>
-      {/if}
-      <div class="min-h-0 flex-1 overflow-y-auto p-3">
-        {@render children?.()}
       </div>
-    </div>
-  </aside>
+    </aside>
+
+    {#if open && resizer}
+      <div class="pointer-events-none absolute inset-y-0 left-full z-20 w-3 -translate-x-1/2">
+        {@render resizer()}
+      </div>
+    {/if}
+  </div>
 </div>

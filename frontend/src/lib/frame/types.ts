@@ -23,6 +23,13 @@ export const FRAME_DEFAULTS = {
 } as const;
 
 /**
+ * Stable DOM ids shared by frame elements and their ARIA relationships.
+ */
+export const FRAME_ELEMENT_IDS = {
+  leftSidebar: "fluowrite-frame-left-sidebar",
+} as const;
+
+/**
  * Viewport width thresholds (CSS px) that automatically collapse sidebars.
  */
 export const FRAME_BREAKPOINTS = {

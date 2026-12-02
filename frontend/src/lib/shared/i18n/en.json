@@ -66,6 +66,7 @@
   "shell.inspector": "Inspector",
   "shell.activityRail": "Activity rail",
   "shell.leftSidebar": "Left sidebar",
+  "shell.projectTreeWidth": "Resize Project Tree",
   "shell.rightSidebar": "Right sidebar",
   "shell.statusBar": "Status bar",
   "shell.toggleLeftSidebar": "Toggle left sidebar",

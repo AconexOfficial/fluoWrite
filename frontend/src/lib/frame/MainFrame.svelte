@@ -21,6 +21,9 @@
     titleBarTrailing?: Snippet | undefined;
     railHeader?: Snippet | undefined;
     railFooter?: Snippet | undefined;
+    leftSidebarWidth?: number | undefined;
+    leftSidebarResizing?: boolean;
+    leftSidebarResizer?: Snippet | undefined;
     leftSidebarHeader?: Snippet | undefined;
     leftSidebar?: Snippet | undefined;
     mainHeader?: Snippet | undefined;
@@ -44,6 +47,9 @@
     titleBarTrailing,
     railHeader,
     railFooter,
+    leftSidebarWidth,
+    leftSidebarResizing = false,
+    leftSidebarResizer,
     leftSidebarHeader,
     leftSidebar,
     mainHeader,
@@ -118,12 +124,14 @@
     <div class="flex min-h-0 flex-1 overflow-hidden">
       <LeftSidebar
         open={layout.leftSidebarOpen}
-        widthPx={layout.leftSidebarWidth}
+        widthPx={leftSidebarWidth ?? layout.leftSidebarWidth}
         {railItems}
         activeRailId={layout.activeRailId}
         onSelectRailItem={(id: string) => {
           layout.selectRailItem(id);
         }}
+        resizing={leftSidebarResizing}
+        resizer={leftSidebarResizer}
         {railHeader}
         {railFooter}
         header={leftSidebarHeader}

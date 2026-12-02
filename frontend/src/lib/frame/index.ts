@@ -35,6 +35,7 @@ export {
 export {
   FRAME_BREAKPOINTS,
   FRAME_DEFAULTS,
+  FRAME_ELEMENT_IDS,
   FRAME_STORAGE_KEYS,
   type ActivityRailItem,
   type FrameLayoutSnapshot,
