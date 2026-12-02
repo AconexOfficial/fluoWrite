@@ -36,7 +36,7 @@
   <DropdownMenu.Trigger
     bind:ref={hover.triggerEl}
     disabled={busy}
-    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent disabled:opacity-50"
+    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent disabled:opacity-50 aria-expanded:bg-sidebar-accent"
     onpointerenter={hover.handlePointerEnter}
     onpointermove={hover.handlePointerMove}
     onpointerleave={hover.handlePointerLeave}
@@ -65,21 +65,21 @@
         <DropdownMenu.Item
           disabled={busy || !canChangeProject}
           onSelect={newProject}
-          class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
         >
           {localization.t("project.new")}
         </DropdownMenu.Item>
         <DropdownMenu.Item
           disabled={busy || !canChangeProject}
           onSelect={openProject}
-          class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
         >
           {localization.t("project.open")}
         </DropdownMenu.Item>
         <DropdownMenu.Item
           disabled={busy || !canSave}
           onSelect={saveProject}
-          class="flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+          class="flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
         >
           {localization.t("project.save")}
           <kbd class="text-xs text-muted-foreground">{shortcut}</kbd>
@@ -87,7 +87,7 @@
         <DropdownMenu.Item
           disabled={busy || !canClose}
           onSelect={closeProject}
-          class="cursor-default rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50"
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
         >
           {localization.t("project.close")}
         </DropdownMenu.Item>

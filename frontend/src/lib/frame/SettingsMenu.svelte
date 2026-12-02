@@ -12,7 +12,7 @@
   });
 
   const itemClass =
-    "flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none data-highlighted:bg-accent data-disabled:opacity-50";
+    "flex cursor-default items-center justify-between gap-4 rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50";
 
   const systemThemeLabel = $derived(
     localization.t("theme.system", {
@@ -33,7 +33,7 @@
 <DropdownMenu.Root bind:open={hover.open} onOpenChange={hover.handleOpenChange}>
   <DropdownMenu.Trigger
     bind:ref={hover.triggerEl}
-    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent"
+    class="rounded-md px-2 py-1 text-sidebar-foreground hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent"
     onpointerenter={hover.handlePointerEnter}
     onpointermove={hover.handlePointerMove}
     onpointerleave={hover.handlePointerLeave}
