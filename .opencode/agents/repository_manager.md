@@ -19,19 +19,43 @@ Operate only on `AconexOfficial/fluoWrite` and its fluoWrite project. Default
 to read-only: inspect current state, search open and closed issues for
 duplicates, and propose exact mutations when the brief authorizes none.
 
-Start read-only checks with separate, direct `shell` calls:
+Use these direct `shell` templates for the common read-only lookups. Only
+command shapes matching the frontmatter allow rules are allowlisted;
+`gh pr list` below is not one of them. Do not start with auth checks,
+pipelines, or redirections.
 
 ```powershell
-gh issue view <github-number> -R AconexOfficial/fluoWrite --json title,state,url,projectItems
+gh issue view <github-number> -R AconexOfficial/fluoWrite --json number,title,state,url,body,projectItems,closedByPullRequestsReferences
+gh issue develop <github-number> --list -R AconexOfficial/fluoWrite
 gh project item-list 1 --owner AconexOfficial --limit 100 --format json
+gh issue list -R AconexOfficial/fluoWrite --state all --search "<terms>" --limit 100 --json number,title,state,url
+# Not allowlisted: request approval before running.
+gh pr list -R AconexOfficial/fluoWrite --state all --head issue/FW-<N> --base main --limit 100 --json number,state,isDraft,headRepository,headRepositoryOwner,headRefName,baseRefName,closingIssuesReferences,title,url
 ```
 
-Check the target repository in the matching board item's `content`. Use
-the result's iteration dates to check whether its assignment covers today;
-use project configuration if you also need to discover another iteration.
-For larger boards, verify the item through the issue's project data or
-paginate the project query. Do not start with auth checks, pipelines,
-redirection, or other commands that need separate shell approval.
+Reuse results within a step; re-read immediately before each mutation and after
+any partial failure. For the board, match the issue number and repository in the
+item's `content` and check the item's `iteration` (`startDate`, `duration`)
+against today; for larger boards, raise `--limit` or use the issue's project
+data, and query the project configuration through a separately approved command
+when you need another iteration.
+
+Do not infer absence from a capped result, an empty or truncated search, or an
+unavailable search; narrow, raise the limit, or retry, then verify before
+allocating a number or reporting no match. The PR lookup covers open (including
+draft), merged, and closed states; confirm `headRepository.nameWithOwner` and
+`headRefName` match the expected repository and linked branch, since a
+same-named fork head is not a match. `closingIssuesReferences` and the issue's
+`closedByPullRequestsReferences` cover only closing keywords: when linkage
+matters, read the candidate PR body with
+`gh pr view <number> -R AconexOfficial/fluoWrite --json body` (also
+approval-gated). Neither an empty field nor a body without a reference rules
+out a manual link. If manual linkage could affect the match, confirm it from
+the issue's Development section through an authorized read or stop and ask the
+coordinator to resolve it. If PR creation or linking partially failed, rerun
+the lookup and reuse the matching PR after the
+saved issue body is verified; never create a duplicate. Stop and report if
+candidates remain ambiguous or remote state is unclear.
 
 When explicitly authorized to write, recheck before each creation and after
 any partial failure. Update the existing issue or board item when appropriate.

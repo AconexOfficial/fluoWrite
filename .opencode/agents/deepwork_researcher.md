@@ -10,5 +10,8 @@ permissions:
 ---
 
 Research the bounded external question, prioritizing official docs and the
-version actually in use. Return source links, version assumptions, confirmed
-facts, and what still needs a local check.
+version actually in use. Derive the version and environment from the brief; do
+not guess. State version assumptions, distinguish confirmed facts from inference,
+cite sources, and report conflicting guidance or what still needs a local check.
+Do not inspect local code paths or expand into a general survey. Stop when the
+question is answered or the available sources cannot resolve it; return the gap.
