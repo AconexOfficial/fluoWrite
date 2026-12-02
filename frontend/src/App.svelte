@@ -10,6 +10,7 @@
   import SearchIcon from "@lucide/svelte/icons/search";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import {
+    FRAME_ELEMENT_IDS,
     MainFrame,
     createFrameLayout,
     createFullscreenController,
@@ -54,6 +55,7 @@
   import NewProjectDialog from "$lib/project/NewProjectDialog.svelte";
   import OpenProjectDialog from "$lib/project/OpenProjectDialog.svelte";
   import RenameFailureDialog from "$lib/project/RenameFailureDialog.svelte";
+  import ProjectTreeResizer from "$lib/project/ProjectTreeResizer.svelte";
   import UnsavedDialog from "$lib/project/UnsavedDialog.svelte";
   import {
     blockAt,
@@ -88,6 +90,7 @@
   import { confirmTransition, type SaveDecision } from "$lib/project/unsaved";
   import { isProjectNameConflict, projectNameKey } from "$lib/project/project-name";
   import { deferredRenameCloseDecision } from "$lib/project/rename";
+  import { createProjectTreeWidth } from "$lib/project/project-tree-width.svelte";
   import {
     ProjectCloseUnconfirmedError,
     createRestoreCloseGuard,
@@ -462,11 +465,11 @@
   }
 
   /**
-   * Clears every field owned by the active project. Activation and closing reuse
-   * it so no stale chapter, selection, export, or rename state survives a
-   * project boundary.
+   * Clears every field owned by the active project. Activation passes the newly
+   * selected folder so a same-folder reactivation does not discard its width
+   * gesture; closing omits it.
    */
-  function resetWorkspace(): void {
+  function resetWorkspace(folder?: string): void {
     tree?.cancelRename(false);
     renameBusy = false;
     closeAfterRename = false;
@@ -479,14 +482,14 @@
     pasteFence = undefined;
     groupDraft = undefined;
     resetPendingChanges();
-    activeFolder = undefined;
+    activeFolder = folder;
+    projectTreeWidth.setActiveFolder(folder);
     closeProjectDialog();
   }
 
   async function activateProject(opened: Manifest, folder: string): Promise<void> {
-    resetWorkspace();
+    resetWorkspace(folder);
     project = deserializeManifest(opened);
-    activeFolder = folder;
     const path = firstChapter(project.manuscript);
     if (path !== undefined) await loadChapter(path);
   }
@@ -766,6 +769,7 @@
   const windowBridge = createWailsWindowBridge();
   const fullscreen = createFullscreenController(windowBridge, subscribeWindowFullscreen);
   const layout = createFrameLayout({ defaultActiveRailId: "manuscript" });
+  const projectTreeWidth = createProjectTreeWidth();
   const theme = createThemeController({ windowBridge });
   const closeGuard = createRestoreCloseGuard();
 
@@ -813,7 +817,28 @@
 <svelte:window onkeydown={handleSaveShortcut} oncontextmenu={handleContextMenu} />
 <AppNotice bind:this={appNotice} />
 
-<MainFrame {layout} {railItems} bridge={windowBridge} fullscreen={fullscreen.active}>
+<MainFrame
+  {layout}
+  {railItems}
+  bridge={windowBridge}
+  fullscreen={fullscreen.active}
+  leftSidebarWidth={project && layout.activeRailId === "manuscript"
+    ? projectTreeWidth.width
+    : undefined}
+  leftSidebarResizing={project !== null &&
+    layout.activeRailId === "manuscript" &&
+    projectTreeWidth.resizing}
+>
+  {#snippet leftSidebarResizer()}
+    {#if project && layout.activeRailId === "manuscript"}
+      {#key projectTreeWidth.activeFolder}
+        <ProjectTreeResizer
+          controller={projectTreeWidth}
+          controlsId={FRAME_ELEMENT_IDS.leftSidebar}
+        />
+      {/key}
+    {/if}
+  {/snippet}
   {#snippet titleBarLeading()}
     <button
       type="button"

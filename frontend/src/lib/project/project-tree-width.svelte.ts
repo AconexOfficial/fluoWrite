@@ -30,14 +30,23 @@ export interface ProjectTreeWidthController {
   /** Width currently rendered for the active project, or the default with none. */
   readonly width: number;
   readonly activeFolder: string | undefined;
+  /** True while a pointer gesture owns the width preview. */
+  readonly resizing: boolean;
   /** Switches the owning folder and loads its saved width, or the default. */
   setActiveFolder(folder: string | undefined): void;
-  /** Updates the rendered width immediately without writing storage. */
-  previewWidth(widthPx: number): void;
-  /** Persists the preview for the folder that owned the gesture. */
-  commitWidth(): void;
-  /** Restores the active folder's saved width and discards the preview. */
-  cancelWidth(): void;
+  /**
+   * Starts a width gesture and returns its fencing token, or undefined when no
+   * project is active or another gesture already owns the width.
+   */
+  beginGesture(): number | undefined;
+  /** Updates the rendered width for one gesture without writing storage. */
+  previewWidth(gesture: number, widthPx: number): void;
+  /** Persists the width only when the gesture still belongs to the active folder. */
+  commitWidth(gesture: number): void;
+  /** Restores the saved width and ends the matching gesture. */
+  cancelWidth(gesture: number): void;
+  /** Applies a one-step keyboard resize and persists it immediately. */
+  resizeTo(widthPx: number): void;
 }
 
 function getDefaultStorage(): StorageLike | null {
@@ -60,6 +69,32 @@ export function clampProjectTreeWidth(widthPx: number): number {
     PROJECT_TREE_WIDTH_DEFAULTS.maxWidth,
     Math.max(PROJECT_TREE_WIDTH_DEFAULTS.minWidth, Math.round(widthPx)),
   );
+}
+
+const keyboardResizeStep = 16;
+
+/**
+ * Resolves the next width for a separator key press. Returns undefined for keys
+ * the separator does not handle, so callers can leave unrelated events alone.
+ */
+export function projectTreeWidthForKey(
+  widthPx: number,
+  key: string,
+  shiftKey = false,
+): number | undefined {
+  const step = shiftKey ? keyboardResizeStep * 4 : keyboardResizeStep;
+  switch (key) {
+    case "ArrowLeft":
+      return clampProjectTreeWidth(widthPx - step);
+    case "ArrowRight":
+      return clampProjectTreeWidth(widthPx + step);
+    case "Home":
+      return PROJECT_TREE_WIDTH_DEFAULTS.minWidth;
+    case "End":
+      return PROJECT_TREE_WIDTH_DEFAULTS.maxWidth;
+    default:
+      return undefined;
+  }
 }
 
 function emptyWidths(): Record<string, number> {
@@ -126,48 +161,74 @@ export function createProjectTreeWidth(
 
   let activeFolder = $state<string | undefined>(undefined);
   let width = $state<number>(PROJECT_TREE_WIDTH_DEFAULTS.defaultWidth);
-  // A gesture may outlive a project switch, so remember who started it and only
-  // commit when that folder is still active.
-  let previewing = false;
-  let previewOwner: string | undefined;
+  // Every gesture carries a unique token. A delayed pointer event from an old
+  // gesture can therefore never preview or commit against a newer project.
+  let activeGesture = $state<number | undefined>(undefined);
+  const resizing = $derived(activeGesture !== undefined);
+  let nextGesture = 0;
 
   function savedWidth(folder: string): number {
     return savedWidths[folder] ?? PROJECT_TREE_WIDTH_DEFAULTS.defaultWidth;
   }
 
   function setActiveFolder(folder: string | undefined): void {
-    activeFolder = normalizeFolder(folder);
-    previewing = false;
-    previewOwner = undefined;
+    const next = normalizeFolder(folder);
+    // Reassigning the same folder is not a project change and must not cancel
+    // an in-flight resize gesture.
+    if (next === activeFolder) {
+      return;
+    }
+    activeFolder = next;
+    activeGesture = undefined;
     width =
       activeFolder === undefined
         ? PROJECT_TREE_WIDTH_DEFAULTS.defaultWidth
         : savedWidth(activeFolder);
   }
 
-  function previewWidth(widthPx: number): void {
-    previewing = true;
-    previewOwner = activeFolder;
+  function beginGesture(): number | undefined {
+    if (activeFolder === undefined || activeGesture !== undefined) {
+      return undefined;
+    }
+    nextGesture += 1;
+    activeGesture = nextGesture;
+    return activeGesture;
+  }
+
+  function previewWidth(gesture: number, widthPx: number): void {
+    if (gesture !== activeGesture || activeFolder === undefined) {
+      return;
+    }
     width = clampProjectTreeWidth(widthPx);
   }
 
-  function commitWidth(): void {
-    if (!previewing || activeFolder === undefined || previewOwner !== activeFolder) {
+  function commitWidth(gesture: number): void {
+    if (gesture !== activeGesture || activeFolder === undefined) {
       return;
     }
     savedWidths[activeFolder] = width;
-    previewing = false;
-    previewOwner = undefined;
+    activeGesture = undefined;
     saveWidths(storage, storageKey, savedWidths);
   }
 
-  function cancelWidth(): void {
-    previewing = false;
-    previewOwner = undefined;
-    width =
-      activeFolder === undefined
-        ? PROJECT_TREE_WIDTH_DEFAULTS.defaultWidth
-        : savedWidth(activeFolder);
+  function cancelWidth(gesture: number): void {
+    if (gesture !== activeGesture || activeFolder === undefined) {
+      return;
+    }
+    activeGesture = undefined;
+    width = savedWidth(activeFolder);
+  }
+
+  function resizeTo(widthPx: number): void {
+    if (activeFolder === undefined || activeGesture !== undefined) {
+      return;
+    }
+    const gesture = beginGesture();
+    if (gesture === undefined) {
+      return;
+    }
+    previewWidth(gesture, widthPx);
+    commitWidth(gesture);
   }
 
   return {
@@ -177,9 +238,14 @@ export function createProjectTreeWidth(
     get activeFolder() {
       return activeFolder;
     },
+    get resizing() {
+      return resizing;
+    },
     setActiveFolder,
+    beginGesture,
     previewWidth,
     commitWidth,
     cancelWidth,
+    resizeTo,
   };
 }

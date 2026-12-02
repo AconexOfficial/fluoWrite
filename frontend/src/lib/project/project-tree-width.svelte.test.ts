@@ -5,6 +5,8 @@ import {
   PROJECT_TREE_WIDTH_STORAGE_KEY,
   clampProjectTreeWidth,
   createProjectTreeWidth,
+  projectTreeWidthForKey,
+  type ProjectTreeWidthController,
 } from "./project-tree-width.svelte";
 
 function createMemoryStorage(
@@ -25,6 +27,20 @@ function readStoredWidths(storage: StorageLike & { data: Map<string, string> }):
   return raw === undefined ? undefined : (JSON.parse(raw) as unknown);
 }
 
+function begin(treeWidth: ProjectTreeWidthController): number {
+  const gesture = treeWidth.beginGesture();
+  if (gesture === undefined) {
+    throw new Error("expected an active project gesture");
+  }
+  return gesture;
+}
+
+function resize(treeWidth: ProjectTreeWidthController, widthPx: number): void {
+  const gesture = begin(treeWidth);
+  treeWidth.previewWidth(gesture, widthPx);
+  treeWidth.commitWidth(gesture);
+}
+
 describe("project tree width preferences", () => {
   it("defaults to 372 CSS px within the shared sidebar bounds without writing storage", () => {
     const storage = createMemoryStorage();
@@ -32,6 +48,8 @@ describe("project tree width preferences", () => {
 
     expect(treeWidth.width).toBe(372);
     expect(treeWidth.activeFolder).toBeUndefined();
+    expect(treeWidth.resizing).toBe(false);
+    expect(treeWidth.beginGesture()).toBeUndefined();
     expect(PROJECT_TREE_WIDTH_DEFAULTS).toEqual({
       defaultWidth: 372,
       minWidth: FRAME_DEFAULTS.minSidebarWidth,
@@ -73,14 +91,19 @@ describe("project tree width preferences", () => {
     expect(treeWidth.width).toBe(372);
 
     treeWidth.setActiveFolder("Live");
-    treeWidth.previewWidth(999);
+    const gesture = begin(treeWidth);
+    expect(treeWidth.resizing).toBe(true);
+    treeWidth.previewWidth(gesture, 999);
     expect(treeWidth.width).toBe(420);
-    treeWidth.previewWidth(1);
+    treeWidth.previewWidth(gesture, 1);
     expect(treeWidth.width).toBe(180);
-    treeWidth.previewWidth(300.4);
+    treeWidth.previewWidth(gesture, 300.4);
     expect(treeWidth.width).toBe(300);
-    treeWidth.previewWidth(Number.NaN);
+    treeWidth.previewWidth(gesture, Number.NaN);
     expect(treeWidth.width).toBe(372);
+    treeWidth.cancelWidth(gesture);
+    expect(treeWidth.width).toBe(372);
+    expect(treeWidth.resizing).toBe(false);
     expect(clampProjectTreeWidth(Number.POSITIVE_INFINITY)).toBe(372);
   });
 
@@ -99,8 +122,7 @@ describe("project tree width preferences", () => {
 
     const noStorage = createProjectTreeWidth({ storage: null });
     noStorage.setActiveFolder("Story");
-    noStorage.previewWidth(300);
-    noStorage.commitWidth();
+    resize(noStorage, 300);
     expect(noStorage.width).toBe(300);
     noStorage.setActiveFolder("Other");
     noStorage.setActiveFolder("Story");
@@ -117,11 +139,9 @@ describe("project tree width preferences", () => {
     const deniedWidths = createProjectTreeWidth({ storage: denied });
     expect(() => {
       deniedWidths.setActiveFolder("First");
-      deniedWidths.previewWidth(300);
-      deniedWidths.commitWidth();
+      resize(deniedWidths, 300);
       deniedWidths.setActiveFolder("Second");
-      deniedWidths.previewWidth(420);
-      deniedWidths.commitWidth();
+      resize(deniedWidths, 420);
     }).not.toThrow();
     deniedWidths.setActiveFolder("First");
     expect(deniedWidths.width).toBe(300);
@@ -134,12 +154,10 @@ describe("project tree width preferences", () => {
     const treeWidth = createProjectTreeWidth({ storage });
 
     treeWidth.setActiveFolder("Lantern");
-    treeWidth.previewWidth(300);
-    treeWidth.commitWidth();
+    resize(treeWidth, 300);
 
     treeWidth.setActiveFolder("Lantern Two");
-    treeWidth.previewWidth(410);
-    treeWidth.commitWidth();
+    resize(treeWidth, 410);
 
     treeWidth.setActiveFolder("Lantern");
     expect(treeWidth.width).toBe(300);
@@ -147,8 +165,7 @@ describe("project tree width preferences", () => {
     treeWidth.setActiveFolder("lantern");
     expect(treeWidth.width).toBe(372);
 
-    treeWidth.previewWidth(180);
-    treeWidth.commitWidth();
+    resize(treeWidth, 180);
 
     treeWidth.setActiveFolder("Lantern");
     expect(treeWidth.width).toBe(300);
@@ -164,19 +181,25 @@ describe("project tree width preferences", () => {
     const treeWidth = createProjectTreeWidth({ storage });
 
     treeWidth.setActiveFolder("Alpha");
-    treeWidth.previewWidth(300);
+    const alphaGesture = begin(treeWidth);
+    treeWidth.previewWidth(alphaGesture, 300);
     expect(storage.data.has(PROJECT_TREE_WIDTH_STORAGE_KEY)).toBe(false);
 
     treeWidth.setActiveFolder("Beta");
-    treeWidth.commitWidth();
+    expect(treeWidth.resizing).toBe(false);
+    treeWidth.previewWidth(alphaGesture, 410);
+    treeWidth.commitWidth(alphaGesture);
     expect(storage.data.has(PROJECT_TREE_WIDTH_STORAGE_KEY)).toBe(false);
+    expect(treeWidth.width).toBe(372);
 
-    treeWidth.previewWidth(410);
-    treeWidth.commitWidth();
+    const betaGesture = begin(treeWidth);
+    treeWidth.previewWidth(betaGesture, 410);
+    treeWidth.commitWidth(betaGesture);
     expect(readStoredWidths(storage)).toEqual({ Beta: 410 });
 
-    treeWidth.previewWidth(200);
-    treeWidth.cancelWidth();
+    const cancelledGesture = begin(treeWidth);
+    treeWidth.previewWidth(cancelledGesture, 200);
+    treeWidth.cancelWidth(cancelledGesture);
     expect(treeWidth.width).toBe(410);
     expect(readStoredWidths(storage)).toEqual({ Beta: 410 });
 
@@ -184,15 +207,58 @@ describe("project tree width preferences", () => {
     expect(treeWidth.width).toBe(372);
   });
 
+  it("fences a delayed move and commit after a project switch claims a new gesture", () => {
+    const storage = createMemoryStorage();
+    const treeWidth = createProjectTreeWidth({ storage });
+
+    treeWidth.setActiveFolder("Alpha");
+    resize(treeWidth, 300);
+    const alphaGesture = begin(treeWidth);
+    treeWidth.previewWidth(alphaGesture, 360);
+
+    treeWidth.setActiveFolder("Beta");
+    const betaGesture = begin(treeWidth);
+    treeWidth.previewWidth(betaGesture, 390);
+
+    // A delayed move/commit from Alpha must not touch Beta, even though Beta
+    // now owns an active gesture of its own.
+    treeWidth.previewWidth(alphaGesture, 420);
+    treeWidth.commitWidth(alphaGesture);
+    expect(treeWidth.width).toBe(390);
+    expect(treeWidth.resizing).toBe(true);
+
+    treeWidth.commitWidth(betaGesture);
+    expect(readStoredWidths(storage)).toEqual({ Alpha: 300, Beta: 390 });
+
+    treeWidth.cancelWidth(alphaGesture);
+    expect(treeWidth.width).toBe(390);
+  });
+
+  it("does not cancel a gesture when the same folder is assigned again", () => {
+    const storage = createMemoryStorage();
+    const treeWidth = createProjectTreeWidth({ storage });
+
+    treeWidth.setActiveFolder("Lantern");
+    resize(treeWidth, 310);
+    const gesture = begin(treeWidth);
+    expect(treeWidth.beginGesture()).toBeUndefined();
+    treeWidth.previewWidth(gesture, 350);
+
+    treeWidth.setActiveFolder("Lantern");
+    expect(treeWidth.width).toBe(350);
+    expect(treeWidth.resizing).toBe(true);
+
+    treeWidth.commitWidth(gesture);
+    expect(readStoredWidths(storage)).toEqual({ Lantern: 350 });
+  });
+
   it("rehydrates each project's saved width in a new controller", () => {
     const storage = createMemoryStorage();
     const first = createProjectTreeWidth({ storage });
     first.setActiveFolder("First Story");
-    first.previewWidth(320);
-    first.commitWidth();
+    resize(first, 320);
     first.setActiveFolder("Second Story");
-    first.previewWidth(400);
-    first.commitWidth();
+    resize(first, 400);
 
     const rehydrated = createProjectTreeWidth({ storage });
     rehydrated.setActiveFolder("First Story");
@@ -205,13 +271,17 @@ describe("project tree width preferences", () => {
     expect(empty.width).toBe(372);
   });
 
-  it("restores the default and ignores commits when no project is active", () => {
+  it("rejects previews and gestures when no project is active", () => {
     const storage = createMemoryStorage();
     const treeWidth = createProjectTreeWidth({ storage });
 
-    treeWidth.previewWidth(300);
-    treeWidth.commitWidth();
-    expect(treeWidth.width).toBe(300);
+    expect(treeWidth.beginGesture()).toBeUndefined();
+    treeWidth.previewWidth(1, 300);
+    treeWidth.commitWidth(1);
+    treeWidth.cancelWidth(1);
+    treeWidth.resizeTo(300);
+    expect(treeWidth.width).toBe(372);
+    expect(treeWidth.resizing).toBe(false);
     expect(storage.data.has(PROJECT_TREE_WIDTH_STORAGE_KEY)).toBe(false);
 
     treeWidth.setActiveFolder(undefined);
@@ -221,5 +291,27 @@ describe("project tree width preferences", () => {
     treeWidth.setActiveFolder("");
     expect(treeWidth.activeFolder).toBeUndefined();
     expect(treeWidth.width).toBe(372);
+  });
+
+  it("resolves keyboard separator widths with bounds and clamps immediate resizes", () => {
+    expect(projectTreeWidthForKey(372, "ArrowLeft")).toBe(356);
+    expect(projectTreeWidthForKey(372, "ArrowRight")).toBe(388);
+    expect(projectTreeWidthForKey(372, "ArrowLeft", true)).toBe(308);
+    expect(projectTreeWidthForKey(180, "ArrowLeft")).toBe(180);
+    expect(projectTreeWidthForKey(420, "ArrowRight")).toBe(420);
+    expect(projectTreeWidthForKey(372, "Home")).toBe(180);
+    expect(projectTreeWidthForKey(372, "End")).toBe(420);
+    expect(projectTreeWidthForKey(372, "Enter")).toBeUndefined();
+
+    const storage = createMemoryStorage();
+    const treeWidth = createProjectTreeWidth({ storage });
+    treeWidth.setActiveFolder("Lantern");
+    treeWidth.resizeTo(999);
+    expect(treeWidth.width).toBe(420);
+    treeWidth.resizeTo(1);
+    expect(treeWidth.width).toBe(180);
+    treeWidth.resizeTo(Number.NaN);
+    expect(treeWidth.width).toBe(372);
+    expect(readStoredWidths(storage)).toEqual({ Lantern: 372 });
   });
 });

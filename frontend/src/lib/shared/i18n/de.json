@@ -60,6 +60,7 @@
   "shell.inspector": "Inspektor",
   "shell.activityRail": "Aktivitätsleiste",
   "shell.leftSidebar": "Linke Seitenleiste",
+  "shell.projectTreeWidth": "Projektbaum-Größe ändern",
   "shell.rightSidebar": "Rechte Seitenleiste",
   "shell.statusBar": "Statusleiste",
   "shell.toggleLeftSidebar": "Linke Seitenleiste ein- oder ausblenden",
