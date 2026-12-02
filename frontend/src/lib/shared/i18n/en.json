@@ -16,6 +16,7 @@
   "project.cancel": "Cancel",
   "project.save": "Save Project",
   "project.close": "Close Project",
+  "project.quit": "Quit",
   "project.closeWarning": "The project closed, but its folder could not be released: {{error}}",
   "project.closeUncertain": "The project may have closed, but the application did not receive confirmation. Your draft is preserved. Use Project → Close Project to retry.",
   "project.unsaved": "Unsaved changes",

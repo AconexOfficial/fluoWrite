@@ -959,6 +959,7 @@
       newProject={showNewProject}
       saveProject={() => void runProjectOperation(persistProject)}
       closeProject={() => void closeProject()}
+      quit={requestClose}
       canChangeProject={!closeUncertain && !namingActivationBlocked}
       canSave={project !== null && !closeUncertain && !clipboardUnsettled}
       canClose={project !== null &&

@@ -13,6 +13,7 @@
     newProject,
     saveProject,
     closeProject,
+    quit,
     canChangeProject,
     canSave,
     canClose,
@@ -27,6 +28,7 @@
     newProject: () => void;
     saveProject: () => void;
     closeProject: () => void;
+    quit: () => void;
     canChangeProject: boolean;
     canSave: boolean;
     canClose: boolean;
@@ -114,6 +116,14 @@
           class="cursor-default rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
         >
           {localization.t("project.close")}
+        </DropdownMenu.Item>
+        <DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
+        <DropdownMenu.Item
+          disabled={busy}
+          onSelect={quit}
+          class="cursor-default rounded-sm px-2 py-1.5 outline-none not-data-disabled:hover:bg-accent data-highlighted:bg-accent data-disabled:opacity-50"
+        >
+          {localization.t("project.quit")}
         </DropdownMenu.Item>
       </div>
     </DropdownMenu.Content>

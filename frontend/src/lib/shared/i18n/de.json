@@ -16,6 +16,7 @@
   "project.cancel": "Abbrechen",
   "project.save": "Projekt speichern",
   "project.close": "Projekt schließen",
+  "project.quit": "Beenden",
   "project.closeWarning": "Das Projekt wurde geschlossen, aber der Ordner konnte nicht freigegeben werden: {{error}}",
   "project.closeUncertain": "Das Projekt wurde möglicherweise geschlossen, aber die Anwendung hat keine Bestätigung erhalten. Dein Entwurf bleibt erhalten. Wähle Projekt → Projekt schließen, um es erneut zu versuchen.",
   "project.unsaved": "Ungespeicherte Änderungen",
